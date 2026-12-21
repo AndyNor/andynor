@@ -81,8 +81,7 @@ def _image_storage_summary():
 	missing_large_count = 0
 	missing_thumb_count = 0
 	without_thumb_count = 0
-	missing_images = []
-	without_thumb_images = []
+	issue_images = []
 
 	images = (
 		models.Image.objects
@@ -92,10 +91,14 @@ def _image_storage_summary():
 	for image in images:
 		image_count += 1
 		missing_parts = []
+		image.missing_large = False
+		image.missing_thumb = False
+		image.without_thumb = False
 
 		large_size = _media_file_size(image.large)
 		if large_size is None:
 			missing_large_count += 1
+			image.missing_large = True
 			missing_parts.append('stor versjon')
 		else:
 			large_count += 1
@@ -103,11 +106,13 @@ def _image_storage_summary():
 
 		if not image.thumbnail:
 			without_thumb_count += 1
-			without_thumb_images.append(image)
+			image.without_thumb = True
+			missing_parts.append('miniatyrbilde (ikke registrert)')
 		else:
 			thumb_size = _media_file_size(image.thumbnail)
 			if thumb_size is None:
 				missing_thumb_count += 1
+				image.missing_thumb = True
 				missing_parts.append('miniatyrbilde')
 			else:
 				thumb_count += 1
@@ -115,7 +120,7 @@ def _image_storage_summary():
 
 		if missing_parts:
 			image.missing_parts = missing_parts
-			missing_images.append(image)
+			issue_images.append(image)
 
 	return {
 		'image_count': image_count,
@@ -127,8 +132,7 @@ def _image_storage_summary():
 		'missing_large_count': missing_large_count,
 		'missing_thumb_count': missing_thumb_count,
 		'without_thumb_count': without_thumb_count,
-		'missing_images': missing_images,
-		'without_thumb_images': without_thumb_images,
+		'issue_images': issue_images,
 	}
 
 

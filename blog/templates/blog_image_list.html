@@ -18,7 +18,63 @@
 .blog-image-list__ok {
 	margin: 18px 0 0 0;
 }
+.blog-image-list__filter {
+	margin: 0 0 12px 0;
+}
+.blog-image-list__filter label {
+	margin-right: 8px;
+}
+.blog-image-list__row--hidden {
+	display: none;
+}
 </style>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+	var select = document.getElementById("blog-image-missing-filter");
+	var table = document.getElementById("blog-image-issue-table");
+	var countEl = document.getElementById("blog-image-missing-count");
+	if (!select || !table || !table.tBodies.length) {
+		return;
+	}
+	var rows = table.tBodies[0].rows;
+
+	function rowMatches(row, filter) {
+		if (filter === "all") {
+			return true;
+		}
+		if (filter === "large") {
+			return row.getAttribute("data-missing-large") === "1";
+		}
+		if (filter === "thumb") {
+			return row.getAttribute("data-missing-thumb") === "1";
+		}
+		if (filter === "nothumb") {
+			return row.getAttribute("data-without-thumb") === "1";
+		}
+		return true;
+	}
+
+	function applyFilter() {
+		var filter = select.value;
+		var visible = 0;
+		for (var i = 0; i < rows.length; i++) {
+			var show = rowMatches(rows[i], filter);
+			if (show) {
+				rows[i].classList.remove("blog-image-list__row--hidden");
+				visible += 1;
+			} else {
+				rows[i].classList.add("blog-image-list__row--hidden");
+			}
+		}
+		if (countEl) {
+			countEl.textContent = visible + (visible === 1 ? " bilde" : " bilder");
+		}
+	}
+
+	select.addEventListener("change", applyFilter);
+	applyFilter();
+})();
+</script>
 {% endblock %}
 
 {% block blog_content %}
@@ -59,12 +115,20 @@
 	</tfoot>
 </table>
 
-{% if missing_images or without_thumb_images %}
+{% if issue_images %}
 <div class="blog-image-list__issues">
-	{% if missing_images %}
-	<h4>Mangler på disk</h4>
-	<p>Disse bildene finnes i databasen, men stor versjon og/eller miniatyrbilde mangler på disk ({{ missing_images|length }} bilder).</p>
-	<table class="table table-striped table-condensed">
+	<h4>Mangler</h4>
+	<p class="blog-image-list__filter">
+		<label for="blog-image-missing-filter">Vis</label>
+		<select id="blog-image-missing-filter">
+			<option value="all">Alle som mangler ({{ issue_images|length }})</option>
+			<option value="large">Stor versjon mangler på disk ({{ missing_large_count }})</option>
+			<option value="thumb">Miniatyrbilde mangler på disk ({{ missing_thumb_count }})</option>
+			<option value="nothumb">Miniatyrbilde ikke registrert ({{ without_thumb_count }})</option>
+		</select>
+		<span id="blog-image-missing-count">{{ issue_images|length }} bilder</span>
+	</p>
+	<table id="blog-image-issue-table" class="table table-striped table-condensed">
 		<thead>
 			<tr>
 				<th>ID</th>
@@ -76,8 +140,8 @@
 			</tr>
 		</thead>
 		<tbody>
-		{% for image in missing_images %}
-			<tr>
+		{% for image in issue_images %}
+			<tr data-missing-large="{% if image.missing_large %}1{% else %}0{% endif %}" data-missing-thumb="{% if image.missing_thumb %}1{% else %}0{% endif %}" data-without-thumb="{% if image.without_thumb %}1{% else %}0{% endif %}">
 				<td>{{ image.pk }}</td>
 				<td>{{ image.filename }}</td>
 				<td><a href="{% url "blog_show" image.blog.pk %}">{{ image.blog.title }}</a></td>
@@ -88,32 +152,6 @@
 		{% endfor %}
 		</tbody>
 	</table>
-	{% endif %}
-
-	{% if without_thumb_images %}
-	<h4>Uten miniatyrbilde</h4>
-	<p>Disse bildene har ikke miniatyrbilde registrert i databasen ({{ without_thumb_images|length }} bilder).</p>
-	<table class="table table-striped table-condensed">
-		<thead>
-			<tr>
-				<th>ID</th>
-				<th>Filnavn</th>
-				<th>Blogg</th>
-				<th>Stor versjon</th>
-			</tr>
-		</thead>
-		<tbody>
-		{% for image in without_thumb_images %}
-			<tr>
-				<td>{{ image.pk }}</td>
-				<td>{{ image.filename }}</td>
-				<td><a href="{% url "blog_show" image.blog.pk %}">{{ image.blog.title }}</a></td>
-				<td>{{ image.large|default:"–" }}</td>
-			</tr>
-		{% endfor %}
-		</tbody>
-	</table>
-	{% endif %}
 </div>
 {% else %}
 <p class="blog-image-list__ok">Alle store versjoner og miniatyrbilder finnes på disk.</p>
