@@ -1,0 +1,28 @@
+#!/bin/sh
+# Block a commit that stages a file larger than 10 MB.
+
+limit=10485760
+status=0
+list=$(mktemp) || exit 1
+trap 'rm -f "$list"' EXIT
+
+git diff --cached --name-only --diff-filter=ACMR -z |
+while IFS= read -r -d '' path
+do
+	size=$(git cat-file -s ":$path" 2>/dev/null) || continue
+	if [ "$size" -gt "$limit" ]; then
+		printf '%s\t%s\n' "$size" "$path"
+	fi
+done > "$list"
+
+if [ -s "$list" ]; then
+	echo >&2 "Commit blocked: git will not keep files larger than 10 MB."
+	while IFS="$(printf '\t')" read -r size path
+	do
+		mb=$(awk -v size="$size" 'BEGIN { printf "%.2f", size / 1048576 }')
+		echo >&2 "  ${mb} MB  $path"
+	done < "$list"
+	status=1
+fi
+
+exit "$status"

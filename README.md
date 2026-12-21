@@ -96,3 +96,4 @@ On Windows, git does not store the executable bit. After a pull, the scripts set
 - Start: `dev_windows\local_server.bat` (`localhost:8001`)
 - `ALLOWED_HOSTS` for DEV is `localhost` only
 - Media and collected static use the same folder names as production: `media/` and `static/`
+- Git hooks in `.githooks/` block commits and pushes of files larger than 10 MB. Enable once per clone: `git config core.hooksPath .githooks`
