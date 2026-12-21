@@ -54,15 +54,6 @@
 .blog-file-list__bar-fill--missing {
 	opacity: 0.45;
 }
-.blog-image-summary {
-	margin: 28px 0 0 0;
-}
-.blog-image-summary h3 {
-	margin-top: 0;
-}
-.blog-image-summary__table {
-	max-width: 28em;
-}
 </style>
 <script nonce="{{ request.csp_nonce }}">
 (function () {
@@ -254,43 +245,5 @@
 		</tr>
 	</tfoot>
 </table>
-
-<div class="blog-image-summary">
-	<h3>Bildeoversikt</h3>
-	<p class="blog-file-list__summary">
-		{{ image_count }} bilder i databasen, totalt {{ image_total|filesizeformat }} på disk.
-		{% if missing_large_count or without_thumb_count %}<br>
-		{% if missing_large_count %}{{ missing_large_count }} store versjoner mangler på disk.{% endif %}{% if missing_large_count and without_thumb_count %} {% endif %}{% if without_thumb_count %}{{ without_thumb_count }} bilder har ikke miniatyrbilde.{% endif %}
-		{% endif %}
-	</p>
-	<table class="table table-striped table-condensed blog-image-summary__table">
-		<thead>
-			<tr>
-				<th>Type</th>
-				<th>Antall filer</th>
-				<th>Plass</th>
-			</tr>
-		</thead>
-		<tbody>
-			<tr>
-				<td>Store versjoner</td>
-				<td>{{ large_count }}</td>
-				<td>{{ large_total|filesizeformat }}</td>
-			</tr>
-			<tr>
-				<td>Miniatyrbilder</td>
-				<td>{{ thumb_count }}</td>
-				<td>{{ thumb_total|filesizeformat }}</td>
-			</tr>
-		</tbody>
-		<tfoot>
-			<tr>
-				<th>Totalt</th>
-				<th>{{ large_count|add:thumb_count }}</th>
-				<th>{{ image_total|filesizeformat }}</th>
-			</tr>
-		</tfoot>
-	</table>
-</div>
 
 {% endblock %}

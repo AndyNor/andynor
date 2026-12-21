@@ -148,7 +148,6 @@ def list_files(request):
 	orphan_total = sum(item['size'] for item in orphan_files)
 	disk_total = sum(item['size'] for item in disk_files)
 	missing_total = sum((item.size or 0) for item in missing_files)
-	image_summary = _image_storage_summary()
 
 	return render(request, 'blog_file_list.html', {
 		'files': files,
@@ -162,15 +161,12 @@ def list_files(request):
 		'orphan_total': orphan_total,
 		'disk_file_count': len(disk_files),
 		'disk_total': disk_total,
-		'image_count': image_summary['image_count'],
-		'large_count': image_summary['large_count'],
-		'thumb_count': image_summary['thumb_count'],
-		'large_total': image_summary['large_total'],
-		'thumb_total': image_summary['thumb_total'],
-		'image_total': image_summary['image_total'],
-		'missing_large_count': image_summary['missing_large_count'],
-		'without_thumb_count': image_summary['without_thumb_count'],
 	})
+
+
+@permission_required('blog.blog.can_add_blog', raise_exception=True)
+def list_images(request):
+	return render(request, 'blog_image_list.html', _image_storage_summary())
 
 
 def blog_comment(request, blog_pk):

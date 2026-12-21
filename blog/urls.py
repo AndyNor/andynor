@@ -12,6 +12,7 @@ urlpatterns = [
 	re_path(r'^write/(?P<pk>\d{1,12})/$', views.write, name='blog_update'),
 	re_path(r'^delete/(?P<blog_pk>\d{1,12})/', views.delete_blog, name='blog_delete'),
 	re_path(r'^files/$', views.list_files, name='list_files'),
+	re_path(r'^images/$', views.list_images, name='list_images'),
 
 	re_path(r'^image/upload/(?P<blog_id>\d{1,12})/$', views.img_upload, name='image_upload'),
 	re_path(r'^image/upload/(?P<blog_id>\d{1,12})/(?P<image_id>\d{1,12})/$', views.img_upload, name='image_upload_replace'),
