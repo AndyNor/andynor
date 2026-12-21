@@ -54,10 +54,12 @@ server {
 
 	location /media/ {
 		alias /home/django/django_project/andynor/media/;
+		autoindex off;
 	}
 
 	location /static/ {
 		alias /home/django/django_project/andynor/static/;
+		autoindex off;
 	}
 
 	location / {

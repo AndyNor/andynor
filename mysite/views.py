@@ -24,7 +24,7 @@ from blog.models import Tag  # for displaying tag cloud on front page
 
 def my_custom_permission_denied_view(request, exception):
 	messages.error(request, "Sorry, you don't have permission to perform this action.")
-	return render(request, '403.html', {})
+	return render(request, '403.html', {}, status=403)
 
 
 def user_not_blocked(request):  # return True if not blocked

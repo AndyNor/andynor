@@ -22,6 +22,15 @@ def _file_upload_relpath(blog_id, filename):
 	return '%s/%s' % (blog_id, filename)
 
 
+def _safe_upload_filename(upload):
+	"""Return a filesystem-safe upload name, or None if the name is unusable."""
+	filename = re.sub(r'[^A-Za-z0-9._-]+', '', str(upload).replace(' ', '_'))
+	filename = os.path.basename(filename)
+	if not filename or filename.strip('.') == '':
+		return None
+	return filename
+
+
 def _file_disk_key(relpath):
 	return os.path.normcase(relpath.replace('\\', '/'))
 
@@ -557,7 +566,10 @@ def file_upload(request, blog_id, file_id=False):
 		form = models.FileForm(request.POST, request.FILES)
 		if form.is_valid():
 			upload = request.FILES['file']
-			filename = re.sub('[^A-Za-z0-9._-]+', '', str(upload).replace(" ", "_"))
+			filename = _safe_upload_filename(upload)
+			if not filename:
+				messages.error(request, 'The file name is not allowed')
+				return HttpResponseRedirect(reverse(file_upload, kwargs={'blog_id': blog_id}))
 			folder = '%s%s/' % (settings.FILE_ROOT, blog_id)
 			full_path = '%s%s' % (folder, filename)
 			save_to_db = False
