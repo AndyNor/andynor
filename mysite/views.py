@@ -653,8 +653,23 @@ def profile(request):
 	from django.db.models.functions import TruncMonth
 	from django.db.models import Count
 
+	from money.models import Account, SubCategory
+
 	sorted_session_items = sorted(request.session.items(), key=operator.itemgetter(0), reverse=True)
-	profiles = UserProfile.objects.all().order_by('surname')
+	profiles = list(UserProfile.objects.all().order_by('surname'))
+	account_names = dict(
+		Account.objects.filter(
+			pk__in=[p.DEFAULT_PAYMENT_ACCOUNT for p in profiles if p.DEFAULT_PAYMENT_ACCOUNT]
+		).values_list('pk', 'name')
+	)
+	sub_category_names = dict(
+		SubCategory.objects.filter(
+			pk__in=[p.DEFAULT_EXPENCE_SUB_CATEGORY for p in profiles if p.DEFAULT_EXPENCE_SUB_CATEGORY]
+		).values_list('pk', 'name')
+	)
+	for user_profile in profiles:
+		user_profile.payment_account_label = account_names.get(user_profile.DEFAULT_PAYMENT_ACCOUNT)
+		user_profile.expence_sub_category_label = sub_category_names.get(user_profile.DEFAULT_EXPENCE_SUB_CATEGORY)
 
 	blogs = Blog.objects.values('title', 'pk', 'created', 'updated').filter(published=True)
 	blogs_new = blogs.order_by('-created')[:10]

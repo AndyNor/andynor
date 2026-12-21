@@ -5,6 +5,8 @@ alwaysApply: true
 
 # Innloggede sider i lokal DEV
 
+Bruk denne metoden bare når en innlogget side faktisk må forhåndsvises. Ikke bruk den for små, trivielle endringer; se `.cursor/rules/light-verification.mdc`.
+
 Cursor-nettleseren er vanligvis anonym. `/profiles/` og andre `@permission_required`-sider svarer da med «Sorry, you don't have permission…». Ikke let etter passord, ikke bytt passord, og ikke bruk dette mot produksjon.
 
 ## Metode som virket

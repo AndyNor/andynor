@@ -16,81 +16,9 @@
 
 <hr>
 
-<section class="profile-activity">
-	<div class="profile-activity__summary">
-		<div class="profile-stat">
-			<div class="profile-stat__value">{{ session_count }}</div>
-			<div class="profile-stat__label">aktiv{{ session_count|pluralize:"e" }} sesjon{{ session_count|pluralize:"er" }}</div>
-			<div class="profile-stat__hint">{{ session_interval }}, inkludert gjester</div>
-		</div>
-		<div class="profile-stat{% if other_users_logged_in %} profile-stat--alert{% endif %}">
-			<div class="profile-stat__label">Innlogget</div>
-			{% if other_users_logged_in %}
-				<ul class="profile-logged-in">
-				{% for item in session_users %}
-					<li>
-						{{ item.user }}{% if item.is_self %} <small>(deg)</small>{% endif %}
-						{% if item.session_count > 1 %}<small> · {{ item.session_count }} sesjoner</small>{% endif %}
-					</li>
-				{% endfor %}
-				</ul>
-			{% else %}
-				<div class="profile-stat__value profile-stat__value--text">Bare deg</div>
-				{% if own_session_count > 1 %}
-					<div class="profile-stat__hint">{{ own_session_count }} åpne innlogginger</div>
-				{% else %}
-					<div class="profile-stat__hint">Ingen andre kontoer er inne</div>
-				{% endif %}
-			{% endif %}
-		</div>
-	</div>
-	<div class="profile-activity__history">
-		<h5>Siste innlogginger</h5>
-		{% if logs %}
-		<div class="table-scroll profile-log-desktop">
-			<table class="table table-condensed profile-log">
-				<thead>
-					<tr>
-						<th>Tid</th>
-						<th>Bruker</th>
-						<th>Hendelse</th>
-						<th>IP</th>
-					</tr>
-				</thead>
-				<tbody>
-				{% for log in logs %}
-					<tr class="{{ log.color }}">
-						<td>{{ log.time|date:"d.m.Y H:i" }}</td>
-						<td>{{ log.user }}</td>
-						<td>{{ log.message }}</td>
-						<td>{{ log.ip }}</td>
-					</tr>
-				{% endfor %}
-				</tbody>
-			</table>
-		</div>
-		<ol class="profile-log-mobile">
-		{% for log in logs %}
-			<li class="{{ log.color }}">
-				<div class="profile-log-mobile__meta">{{ log.time|date:"d.m.Y H:i" }} · {{ log.user }}</div>
-				<div>{{ log.message }}</div>
-				<div class="profile-log-mobile__ip">{{ log.ip }}</div>
-			</li>
-		{% endfor %}
-		</ol>
-		{% else %}
-			<p class="profile-stat__hint">Ingen hendelser registrert ennå.</p>
-		{% endif %}
-	</div>
-</section>
-
-<hr>
-
 <h5>Gjesteteller</h5>
-<div class="row">
-	<div class="col-sm-12">
-		<canvas height="80" id="chart"></canvas>
-	</div>
+<div class="profile-counter-chart">
+	<canvas id="chart" aria-label="Antall besøk per måned"></canvas>
 </div>
 
 <script type="text/javascript" nonce="{{request.csp_nonce}}">
@@ -111,7 +39,18 @@ $(document).ready(
 			},
 			// Configuration options go here
 			options: {
+				responsive: true,
+				maintainAspectRatio: false,
 				scales: {
+					xAxes: [
+						{
+							ticks: {
+								autoSkip: true,
+								maxRotation: 45,
+								minRotation: 0,
+							}
+						}
+					],
 					yAxes: [
 						{
 							ticks: {
@@ -125,6 +64,10 @@ $(document).ready(
 					]
 				},
 			}
+		});
+
+		$(window).on('resize', function () {
+			chart.resize();
 		});
 
 		$("#chart").click(
@@ -142,9 +85,125 @@ $(document).ready(
 )
 </script>
 
-
 <hr>
 
+<section class="profile-overview">
+	<div class="profile-activity">
+		<div class="profile-activity__summary">
+			<div class="profile-stat">
+				<div class="profile-stat__value">{{ session_count }}</div>
+				<div class="profile-stat__label">aktiv{{ session_count|pluralize:"e" }} sesjon{{ session_count|pluralize:"er" }}</div>
+				<div class="profile-stat__hint">{{ session_interval }}, inkludert gjester</div>
+			</div>
+			<div class="profile-stat{% if other_users_logged_in %} profile-stat--alert{% endif %}">
+				<div class="profile-stat__label">Innlogget</div>
+				{% if other_users_logged_in %}
+					<ul class="profile-logged-in">
+					{% for item in session_users %}
+						<li>
+							{{ item.user }}{% if item.is_self %} <small>(deg)</small>{% endif %}
+							{% if item.session_count > 1 %}<small> · {{ item.session_count }} sesjoner</small>{% endif %}
+						</li>
+					{% endfor %}
+					</ul>
+				{% else %}
+					<div class="profile-stat__value profile-stat__value--text">Bare deg</div>
+					{% if own_session_count > 1 %}
+						<div class="profile-stat__hint">{{ own_session_count }} åpne innlogginger</div>
+					{% else %}
+						<div class="profile-stat__hint">Ingen andre kontoer er inne</div>
+					{% endif %}
+				{% endif %}
+			</div>
+		</div>
+		<div class="profile-activity__history">
+			<h5>Siste innlogginger</h5>
+			{% if logs %}
+			<div class="table-scroll profile-log-desktop">
+				<table class="table table-condensed profile-log">
+					<thead>
+						<tr>
+							<th>Tid</th>
+							<th>Bruker</th>
+							<th>Hendelse</th>
+							<th>IP</th>
+						</tr>
+					</thead>
+					<tbody>
+					{% for log in logs %}
+						<tr class="{{ log.color }}">
+							<td>{{ log.time|date:"d.m.Y H:i" }}</td>
+							<td>{{ log.user }}</td>
+							<td>{{ log.message }}</td>
+							<td>{{ log.ip }}</td>
+						</tr>
+					{% endfor %}
+					</tbody>
+				</table>
+			</div>
+			<ol class="profile-log-mobile">
+			{% for log in logs %}
+				<li class="{{ log.color }}">
+					<div class="profile-log-mobile__meta">{{ log.time|date:"d.m.Y H:i" }} · {{ log.user }}</div>
+					<div>{{ log.message }}</div>
+					<div class="profile-log-mobile__ip">{{ log.ip }}</div>
+				</li>
+			{% endfor %}
+			</ol>
+			{% else %}
+				<p class="profile-stat__hint">Ingen hendelser registrert ennå.</p>
+			{% endif %}
+		</div>
+	</div>
+	<div class="profile-overview__cards">
+		<div class="profile-panel">
+			<h5>Profiler i løsningen</h5>
+			{% for profile in profiles %}
+				<article class="profile-person">
+					<div class="profile-person__name">{{ profile.name }}{% if profile.surname %} {{ profile.surname }}{% endif %}</div>
+					<div class="profile-stat__hint">{{ profile.user.username|default:"uten brukernavn" }}</div>
+					<dl class="profile-fields">
+						<div>
+							<dt>Betalingskonto</dt>
+							<dd>{{ profile.payment_account_label|default:profile.DEFAULT_PAYMENT_ACCOUNT|default:"–" }}</dd>
+						</div>
+						<div>
+							<dt>Utgiftskategori</dt>
+							<dd>{{ profile.expence_sub_category_label|default:profile.DEFAULT_EXPENCE_SUB_CATEGORY|default:"–" }}</dd>
+						</div>
+						<div>
+							<dt>Nedbetalingstekst</dt>
+							<dd>{{ profile.DEFAULT_DOWNPAYMENT_COMMENT|default:"–" }}</dd>
+						</div>
+						<div>
+							<dt>Lønnstekst</dt>
+							<dd>{{ profile.DEFAULT_SALARY_COMMENT|default:"–" }}</dd>
+						</div>
+					</dl>
+				</article>
+			{% empty %}
+				<p class="profile-stat__hint">Ingen profiler registrert.</p>
+			{% endfor %}
+		</div>
+		<div class="profile-panel">
+			<h5>Mine sesjonsvariable</h5>
+			{% if session_data %}
+				<dl class="profile-session">
+				{% for key, value in session_data %}
+					<div class="profile-session__row">
+						<dt>{{ key }}</dt>
+						<dd>{{ value }}</dd>
+					</div>
+				{% endfor %}
+				</dl>
+			{% else %}
+				<p class="profile-stat__hint">Ingen sesjonsvariable.</p>
+			{% endif %}
+		</div>
+	</div>
+</section>
+
+<hr>
 
 <div class="row">
 	<div class="span3">
@@ -200,43 +259,6 @@ $(document).ready(
 
 	</div>
 </div>
-
-
-<hr>
-
-<h4>Profiler i løsningen</h4>
-
-<table class="table">
-	<tr>
-		<th>Tilkoblet brukernavn</th>
-		<th>Fornavn</th>
-		<th>Etternavn</th>
-		<th>Standard betalingskonto</th>
-		<th>Standard utgiftskategori</th>
-		<th>Standard nedbetalingstekst</th>
-		<th>Standard lønnstekst</th>
-	</tr>
-{% for profile in profiles %}
-	<tr>
-		<td>{{profile.user.username|default:"-"}}</td>
-		<td>{{profile.name|default:"-"}}</td>
-		<td>{{profile.surname|default:"-"}}</td>
-		<td>{{profile.DEFAULT_PAYMENT_ACCOUNT|default:"-"}}</td>
-		<td>{{profile.DEFAULT_EXPENCE_SUB_CATEGORY|default:"-"}}</td>
-		<td>{{profile.DEFAULT_DOWNPAYMENT_COMMENT|default:"-"}}</td>
-		<td>{{profile.DEFAULT_SALARY_COMMENT|default:"-"}}</td>
-	</tr>
-{% endfor %}
-</table>
-
-
-<hr>
-
-<h4>Mine sesjonsvariable</h4>
-
-{% for key, value in session_data %}
-	<p>{{ key }} = {{ value }}</p>
-{% endfor %}
 
 {% endblock %}
 

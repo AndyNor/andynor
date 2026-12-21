@@ -2638,11 +2638,13 @@ html.lightbox-open .home-bottom-nav{
 	margin-top: 45px;
 }
 
+.profile-overview{
+	margin: 8px 0 4px;
+}
 .profile-activity{
 	display: flex;
 	gap: 18px;
 	align-items: stretch;
-	margin: 8px 0 4px;
 }
 .profile-activity__summary{
 	flex: 0 0 220px;
@@ -2650,14 +2652,23 @@ html.lightbox-open .home-bottom-nav{
 	flex-direction: column;
 	gap: 10px;
 }
+.profile-overview__cards{
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 10px;
+	align-items: stretch;
+	margin-top: 10px;
+}
 .profile-activity__history{
 	flex: 1 1 auto;
 	min-width: 0;
 }
-.profile-activity__history h5{
+.profile-activity__history h5,
+.profile-panel h5{
 	margin: 0 0 8px;
 }
-.profile-stat{
+.profile-stat,
+.profile-panel{
 	padding: 12px 14px;
 	border: 1px solid #ddd;
 	border-radius: 7px;
@@ -2688,6 +2699,46 @@ html.lightbox-open .home-bottom-nav{
 }
 .profile-logged-in{
 	margin: 6px 0 0 16px;
+}
+.profile-person + .profile-person{
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #e6e6e6;
+}
+.profile-person__name{
+	font-weight: bold;
+	font-size: 16px;
+	line-height: 1.2;
+}
+.profile-fields,
+.profile-session{
+	margin: 8px 0 0;
+}
+.profile-fields > div,
+.profile-session__row{
+	display: grid;
+	grid-template-columns: minmax(7em, 38%) minmax(0, 1fr);
+	gap: 4px 12px;
+	padding: 5px 0;
+	border-top: 1px solid #eee;
+}
+.profile-fields dt,
+.profile-session dt{
+	margin: 0;
+	color: #777;
+	font-size: 12px;
+	font-weight: normal;
+	line-height: 1.35;
+}
+.profile-fields dd,
+.profile-session dd{
+	margin: 0;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+.profile-session dd{
+	font-family: Consolas, "Courier New", monospace;
+	font-size: 12px;
 }
 .profile-log{
 	margin-bottom: 0;
@@ -2721,15 +2772,36 @@ html.lightbox-open .home-bottom-nav{
 .profile-log-mobile__ip{
 	opacity: 0.8;
 }
+.profile-counter-chart{
+	position: relative;
+	width: 100%;
+	max-width: 100%;
+	height: 280px;
+}
+.profile-counter-chart canvas{
+	display: block;
+	max-width: 100%;
+}
 @media (max-width: 767px){
+	.profile-counter-chart{
+		height: 220px;
+	}
 	.profile-activity{
 		flex-direction: column;
 	}
 	.profile-activity__summary{
 		flex-basis: auto;
 	}
+	.profile-overview__cards{
+		grid-template-columns: 1fr;
+	}
 	.profile-stat__value{
 		font-size: 24px;
+	}
+	.profile-fields > div,
+	.profile-session__row{
+		grid-template-columns: 1fr;
+		gap: 1px;
 	}
 	.profile-log-desktop{
 		display: none;

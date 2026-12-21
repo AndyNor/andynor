@@ -14,3 +14,4 @@ Prosjektet har **streng CSP** via django-csp (`settings.py`, `csp.middleware.CSP
 - CMD one-liner to open a shell with venv activated and cwd set to the repo:
   `cmd /k "cd /d D:\Virtualenv\andynor\Scripts & activate & cd /d D:\GitHub\andynor"`
 - Innloggede sider i Cursor-nettleseren: se `.cursor/rules/dev-logged-in-pages.mdc` (Django `force_login` + lokal preview).
+- Ikke bruk tid på tung verifisering av små, trivielle endringer. Brukeren tester selv. Se `.cursor/rules/light-verification.mdc`.

@@ -1,0 +1,14 @@
+---
+description: Skip heavy browser verification for small trivial changes; the user tests themselves
+alwaysApply: true
+---
+
+# Lett verifisering
+
+Brukeren tester selv. Ikke bruk tid på nettleser, `force_login`-preview, skjermbilder eller flere viewports for små, trivielle endringer.
+
+Trivielt: flytte blokker, endre tekst eller rekkefølge, små CSS-justeringer, enkle malendringer.
+
+Gjør endringen, sjekk at koden henger sammen, og stopp. Full preview bare når brukeren ber om det, eller når endringen er stor og vanskelig å vurdere uten det.
+
+`dev-logged-in-pages.mdc` beskriver hvordan innloggede sider kan forhåndsvises. Bruk den metoden bare når en slik preview faktisk trengs.
