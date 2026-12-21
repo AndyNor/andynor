@@ -16,47 +16,73 @@
 
 <hr>
 
-<div class="row">
-	<div class="span3">
-
-		{{ session_count }} aktiv sesjon <br>
-		<ul>
-		{% for s in sessions %}
-
-			<li>
-				Utløper {{s.expire_date|date:"H:i"}}
-			</li>
-		{% endfor %}
-		</ul>
-
-	</div>
-	<div class="span3">
-
-		Innloggede brukere
-		<ul>
-		{% for user in session_users %}
-			<li>{{ user.user }}
-			{% if user.active %}
-				<small>(deg)</small>
+<section class="profile-activity">
+	<div class="profile-activity__summary">
+		<div class="profile-stat">
+			<div class="profile-stat__value">{{ session_count }}</div>
+			<div class="profile-stat__label">aktiv{{ session_count|pluralize:"e" }} sesjon{{ session_count|pluralize:"er" }}</div>
+			<div class="profile-stat__hint">{{ session_interval }}, inkludert gjester</div>
+		</div>
+		<div class="profile-stat{% if other_users_logged_in %} profile-stat--alert{% endif %}">
+			<div class="profile-stat__label">Innlogget</div>
+			{% if other_users_logged_in %}
+				<ul class="profile-logged-in">
+				{% for item in session_users %}
+					<li>
+						{{ item.user }}{% if item.is_self %} <small>(deg)</small>{% endif %}
+						{% if item.session_count > 1 %}<small> · {{ item.session_count }} sesjoner</small>{% endif %}
+					</li>
+				{% endfor %}
+				</ul>
+			{% else %}
+				<div class="profile-stat__value profile-stat__value--text">Bare deg</div>
+				{% if own_session_count > 1 %}
+					<div class="profile-stat__hint">{{ own_session_count }} åpne innlogginger</div>
+				{% else %}
+					<div class="profile-stat__hint">Ingen andre kontoer er inne</div>
+				{% endif %}
 			{% endif %}
-			</li>
-		{% endfor %}
-		</ul>
-
+		</div>
 	</div>
-	<div class="span6">
-
-		Siste innloggingsforsøk
-		<ol>
+	<div class="profile-activity__history">
+		<h5>Siste innlogginger</h5>
+		{% if logs %}
+		<div class="table-scroll profile-log-desktop">
+			<table class="table table-condensed profile-log">
+				<thead>
+					<tr>
+						<th>Tid</th>
+						<th>Bruker</th>
+						<th>Hendelse</th>
+						<th>IP</th>
+					</tr>
+				</thead>
+				<tbody>
+				{% for log in logs %}
+					<tr class="{{ log.color }}">
+						<td>{{ log.time|date:"d.m.Y H:i" }}</td>
+						<td>{{ log.user }}</td>
+						<td>{{ log.message }}</td>
+						<td>{{ log.ip }}</td>
+					</tr>
+				{% endfor %}
+				</tbody>
+			</table>
+		</div>
+		<ol class="profile-log-mobile">
 		{% for log in logs %}
-		<li>
-			<span class="{{ log.color }}">{{ log.time|date:"D, d. M, Y - H:i" }} - {{  log.user }} - {{  log.message }} ({{  log.ip }})</span>
-		</li>
+			<li class="{{ log.color }}">
+				<div class="profile-log-mobile__meta">{{ log.time|date:"d.m.Y H:i" }} · {{ log.user }}</div>
+				<div>{{ log.message }}</div>
+				<div class="profile-log-mobile__ip">{{ log.ip }}</div>
+			</li>
 		{% endfor %}
 		</ol>
-
+		{% else %}
+			<p class="profile-stat__hint">Ingen hendelser registrert ennå.</p>
+		{% endif %}
 	</div>
-</div>
+</section>
 
 <hr>
 

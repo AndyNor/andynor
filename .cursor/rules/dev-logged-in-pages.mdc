@@ -1,0 +1,36 @@
+---
+description: How to verify login-protected Django pages locally when the Cursor browser is anonymous
+alwaysApply: true
+---
+
+# Innloggede sider i lokal DEV
+
+Cursor-nettleseren er vanligvis anonym. `/profiles/` og andre `@permission_required`-sider svarer da med «Sorry, you don't have permission…». Ikke let etter passord, ikke bytt passord, og ikke bruk dette mot produksjon.
+
+## Metode som virket
+
+1. Bekreft at DEV kjører på `http://localhost:8001` (`ALLOWED_HOSTS` er bare `localhost`, ikke `127.0.0.1`).
+2. Render siden med Django test client og `force_login` mot lokal DEV-database. Bruk venv-Python.
+3. Klienten må sette `HTTP_HOST='localhost'` og en `HTTP_USER_AGENT`. Uten vertsnavn blir det `DisallowedHost` (`testserver`). Uten User-Agent krasjer `CountVisitor` på `agent.lower()`.
+4. Velg en eksisterende bruker som har rettigheten siden krever, f.eks. `blog.blog.can_add_blog` for `/profiles/`.
+5. `file://` kan ikke åpnes i Cursor-nettleseren. Skriv HTML til en temp-fil, pek `/static/` mot `http://localhost:8001/static/`, server fila på en annen lokal port, og åpne den via `http://`.
+6. Cache-bust `custom_style.css` i preview-HTML. CSS lastes på tvers av porter, og gammel cache kan skjule nye regler.
+
+```python
+from django.contrib.auth.models import User
+from django.test import Client
+
+user = next(u for u in User.objects.all() if u.has_perm('blog.blog.can_add_blog'))
+client = Client(HTTP_HOST='localhost', HTTP_USER_AGENT='Mozilla/5.0')
+client.force_login(user)
+response = client.get('/profiles/')
+```
+
+Kjør med `DJANGO_SETTINGS_MODULE=settings` fra prosjektroten.
+
+## Begrensninger
+
+- Cookie-setting i Cursor-nettleseren er sperret, så live `/profiles/` forblir anonym der.
+- `force_login` og `Client.get()` skriver sesjoner i lokal DB. Ikke slett andres sesjoner; de utløper av seg selv.
+- Ikke skriv ut sesjonsnøkler, `_auth_user_hash` eller andre hemmeligheter.
+- Stopp preview-serveren og slett temp-HTML når sjekken er ferdig.

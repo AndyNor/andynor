@@ -8,6 +8,7 @@ from django.http import HttpResponseRedirect, JsonResponse, HttpResponseBadReque
 from django.template import RequestContext
 from django.template.loader import render_to_string
 from datetime import datetime, timedelta
+from django.conf import settings
 from django.db.models import Count, Q
 import json
 from django.contrib.sessions.models import Session
@@ -631,6 +632,21 @@ def search(request):
 	return HttpResponseRedirect(target)
 
 
+def session_activity_window_label(seconds):
+	seconds = int(seconds)
+	if seconds >= 3600 and seconds % 3600 == 0:
+		hours = seconds // 3600
+		if hours == 1:
+			return 'siste time'
+		return 'siste %s timer' % hours
+	if seconds >= 60 and seconds % 60 == 0:
+		minutes = seconds // 60
+		if minutes == 1:
+			return 'siste minutt'
+		return 'siste %s minutter' % minutes
+	return 'siste %s sekunder' % seconds
+
+
 @permission_required('blog.blog.can_add_blog', raise_exception=True)
 def profile(request):
 	import operator
@@ -648,7 +664,7 @@ def profile(request):
 
 	logs = SiteLog.objects.order_by('-pk')[:10]
 	latest_comments = Comment.objects.order_by('-pk')[:7]
-	sessions = Session.objects.all()
+	sessions = Session.objects.filter(expire_date__gt=datetime.now())
 
 	visits = Counter.objects.annotate(month=TruncMonth('time')).values('month').annotate(count=Count('id'))
 	counter_months = []
@@ -657,20 +673,41 @@ def profile(request):
 		counter_months.append(v["month"].strftime("%Y-%m"))
 		counter_counts.append(v["count"])
 
-	session_users = []
-	for i in sessions:
-		uid = i.get_decoded().get('_auth_user_id')
-		active = False if (request.session.session_key != i.session_key) else True
+	logged_in = {}
+	for session in sessions:
+		uid = session.get_decoded().get('_auth_user_id')
+		if not uid:
+			continue
 		try:
 			user = User.objects.get(pk=uid)
-			session_users.append({
-				#'session': i.session_key,
+		except User.DoesNotExist:
+			continue
+		entry = logged_in.get(user.pk)
+		if entry is None:
+			entry = {
 				'user': user,
-				'active': active,
-			})
-		except:
-			pass
+				'is_self': False,
+				'session_count': 0,
+			}
+			logged_in[user.pk] = entry
+		entry['session_count'] += 1
+		if request.session.session_key == session.session_key:
+			entry['is_self'] = True
 
+	session_users = list(logged_in.values())
+	if request.user.is_authenticated and not any(item['is_self'] for item in session_users):
+		session_users.insert(0, {
+			'user': request.user,
+			'is_self': True,
+			'session_count': 1,
+		})
+	session_users.sort(key=lambda item: (not item['is_self'], str(item['user'])))
+	other_users_logged_in = any(not item['is_self'] for item in session_users)
+	own_session_count = 0
+	for item in session_users:
+		if item['is_self']:
+			own_session_count = item['session_count']
+			break
 
 	return render(request, 'profiles.html', {
 		'profiles': profiles,
@@ -680,9 +717,11 @@ def profile(request):
 		'blogs_draft': blogs_draft,
 		'latest_comments': latest_comments,
 		'current_time': datetime.now(),
-		'sessions': sessions,
 		'session_count': sessions.count(),
+		'session_interval': session_activity_window_label(settings.SESSION_COOKIE_AGE),
 		'session_users': session_users,
+		'other_users_logged_in': other_users_logged_in,
+		'own_session_count': own_session_count,
 		'logs': logs,
 		'counter_months': counter_months,
 		'counter_counts': counter_counts,

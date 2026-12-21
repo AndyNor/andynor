@@ -2637,3 +2637,104 @@ html.lightbox-open .home-bottom-nav{
 .mt-45{
 	margin-top: 45px;
 }
+
+.profile-activity{
+	display: flex;
+	gap: 18px;
+	align-items: stretch;
+	margin: 8px 0 4px;
+}
+.profile-activity__summary{
+	flex: 0 0 220px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.profile-activity__history{
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.profile-activity__history h5{
+	margin: 0 0 8px;
+}
+.profile-stat{
+	padding: 12px 14px;
+	border: 1px solid #ddd;
+	border-radius: 7px;
+	background: #fafafa;
+	box-shadow: 4px 2px 4px rgba(0, 0, 0, 0.08);
+}
+.profile-stat--alert{
+	border-color: #e0a070;
+	background: #fff6ee;
+}
+.profile-stat__value{
+	font-size: 28px;
+	line-height: 1.1;
+	font-weight: bold;
+}
+.profile-stat__value--text{
+	font-size: 20px;
+	margin-top: 4px;
+}
+.profile-stat__label{
+	font-weight: bold;
+	margin-top: 2px;
+}
+.profile-stat__hint{
+	color: #777;
+	font-size: 12px;
+	margin-top: 4px;
+}
+.profile-logged-in{
+	margin: 6px 0 0 16px;
+}
+.profile-log{
+	margin-bottom: 0;
+}
+.profile-log td,
+.profile-log th{
+	vertical-align: top;
+}
+.profile-log td:first-child,
+.profile-log th:first-child,
+.profile-log td:nth-child(2),
+.profile-log th:nth-child(2),
+.profile-log td:nth-child(4),
+.profile-log th:nth-child(4){
+	white-space: nowrap;
+}
+.profile-log-mobile{
+	display: none;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.profile-log-mobile li{
+	padding: 8px 0;
+	border-bottom: 1px solid #eee;
+}
+.profile-log-mobile__meta,
+.profile-log-mobile__ip{
+	font-size: 12px;
+}
+.profile-log-mobile__ip{
+	opacity: 0.8;
+}
+@media (max-width: 767px){
+	.profile-activity{
+		flex-direction: column;
+	}
+	.profile-activity__summary{
+		flex-basis: auto;
+	}
+	.profile-stat__value{
+		font-size: 24px;
+	}
+	.profile-log-desktop{
+		display: none;
+	}
+	.profile-log-mobile{
+		display: block;
+	}
+}
