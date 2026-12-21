@@ -16,8 +16,8 @@ class CountVisitor(MiddlewareMixin):
 			request.session['visit_counted'] = True
 
 			bad_agents = ('bot', 'spider', 'test', "feed", "crawler", "rss")
-			agent = get_client_agent(request)
-			if any(bad in agent.lower() for bad in bad_agents):
+			agent = get_client_agent(request) or ''
+			if agent and any(bad in agent.lower() for bad in bad_agents):
 				return None
 
 			def seen_before(request, ip, agent):

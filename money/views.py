@@ -114,6 +114,8 @@ class Object(object):
 	pass
 
 
+@login_required
+@never_cache
 def monthly_expences(request, year, month):
 
 	def day_to_date(year, month, day):
@@ -159,7 +161,8 @@ def monthly_expences(request, year, month):
 
 
 
-# add account
+@login_required
+@never_cache
 def add_account(request, pk=False):
 	user = request.user
 	if pk:
@@ -185,6 +188,8 @@ def add_account(request, pk=False):
 
 
 # add category
+@login_required
+@never_cache
 def category(request, pk=False):
 	user = request.user
 	if pk:
@@ -209,6 +214,8 @@ def category(request, pk=False):
 
 
 # add subcategory
+@login_required
+@never_cache
 def subcategory(request, pk=False):
 	user = request.user
 	if pk:

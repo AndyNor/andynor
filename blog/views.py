@@ -196,6 +196,7 @@ def list_images(request):
 
 
 def blog_comment(request, blog_pk):
+	blog = None
 	try:
 		blog = models.Blog.objects.get(pk=blog_pk)
 		if blog.published and blog.linked:
@@ -222,7 +223,7 @@ def blog_comment(request, blog_pk):
 	set_redirect_session(request, 'blog_show', {'blog_pk': blog_pk})
 	return render(request, 'blog_comment.html', {
 		'form': form,
-		'title': blog.title,
+		'title': blog.title if blog else 'Kommentar',
 	})
 
 
