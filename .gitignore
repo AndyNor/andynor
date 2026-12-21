@@ -10,6 +10,8 @@ secrets_prod.py
 *.whl
 _media/
 _static/
+/media/
+/static/
 migrations/
 
 # Byte-compiled / optimized / DLL files
