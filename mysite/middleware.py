@@ -22,13 +22,11 @@ class CountVisitor(MiddlewareMixin):
 
 			def seen_before(request, ip, agent):
 				days = 7
-				hits = Counter.objects.values('pk').filter(
+				return Counter.objects.filter(
 					time__gte=timezone.now() - timedelta(days=days),
 					ip=ip,
 					agent=agent
-				)
-				#print 'hits %s' % hits.count()
-				return True if (hits.count() > 0) else False
+				).exists()
 
 			ip = get_client_ip(request)
 			if not seen_before(request, ip, agent):

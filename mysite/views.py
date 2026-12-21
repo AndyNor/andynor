@@ -14,7 +14,7 @@ import json
 from django.contrib.sessions.models import Session
 from django.contrib.auth.models import User
 from mysite.site_wide_functions import get_previous_page, makeJSON, add_to_log, get_client_ip, safe_referrer
-from mysite.models import UserProfile, UserProfileForm, Counter, LoginForm, ResetPasswordForm, SiteLog
+from mysite.models import UserProfile, UserProfileForm, Counter, LoginForm, ResetPasswordForm, SiteLog, VISITOR_COUNTS_CACHE_KEY
 from blog.models import Blog, Comment, Category
 from mysite.search import get_query
 from mysite.site_wide_functions import generate_form
@@ -632,6 +632,32 @@ def search(request):
 	return HttpResponseRedirect(target)
 
 
+def visitor_counts_by_month():
+	from django.core.cache import cache
+	from django.db.models.functions import Substr
+
+	cached = cache.get(VISITOR_COUNTS_CACHE_KEY)
+	if cached is not None:
+		return cached
+
+	counter_months = []
+	counter_counts = []
+	visits = (
+		Counter.objects
+		.annotate(month=Substr('time', 1, 7))
+		.values('month')
+		.annotate(count=Count('id'))
+		.order_by('month')
+	)
+	for visit in visits:
+		counter_months.append(visit['month'])
+		counter_counts.append(visit['count'])
+
+	result = (counter_months, counter_counts)
+	cache.set(VISITOR_COUNTS_CACHE_KEY, result, 15 * 60)
+	return result
+
+
 def session_activity_window_label(seconds):
 	seconds = int(seconds)
 	if seconds >= 3600 and seconds % 3600 == 0:
@@ -650,13 +676,11 @@ def session_activity_window_label(seconds):
 @permission_required('blog.blog.can_add_blog', raise_exception=True)
 def profile(request):
 	import operator
-	from django.db.models.functions import TruncMonth
-	from django.db.models import Count
 
 	from money.models import Account, SubCategory
 
 	sorted_session_items = sorted(request.session.items(), key=operator.itemgetter(0), reverse=True)
-	profiles = list(UserProfile.objects.all().order_by('surname'))
+	profiles = list(UserProfile.objects.select_related('user').order_by('surname'))
 	account_names = dict(
 		Account.objects.filter(
 			pk__in=[p.DEFAULT_PAYMENT_ACCOUNT for p in profiles if p.DEFAULT_PAYMENT_ACCOUNT]
@@ -678,24 +702,37 @@ def profile(request):
 	blogs_draft = Blog.objects.values('title', 'pk', 'created', 'updated').filter(published=False)
 
 	logs = SiteLog.objects.order_by('-pk')[:10]
-	latest_comments = Comment.objects.order_by('-pk')[:7]
-	sessions = Session.objects.filter(expire_date__gt=datetime.now())
+	latest_comments = (
+		Comment.objects
+		.select_related('page')
+		.only('poster', 'comment', 'created', 'page_id', 'page__id', 'page__title')
+		.order_by('-pk')[:7]
+	)
+	sessions = list(Session.objects.filter(expire_date__gt=datetime.now()))
 
-	visits = Counter.objects.annotate(month=TruncMonth('time')).values('month').annotate(count=Count('id'))
-	counter_months = []
-	counter_counts = []
-	for v in visits:
-		counter_months.append(v["month"].strftime("%Y-%m"))
-		counter_counts.append(v["count"])
+	counter_months, counter_counts = visitor_counts_by_month()
 
-	logged_in = {}
+	session_user_ids = []
+	decoded_sessions = []
 	for session in sessions:
 		uid = session.get_decoded().get('_auth_user_id')
+		decoded_sessions.append((session, uid))
+		if uid:
+			try:
+				session_user_ids.append(int(uid))
+			except (TypeError, ValueError):
+				pass
+
+	users_by_id = User.objects.in_bulk(session_user_ids)
+	logged_in = {}
+	for session, uid in decoded_sessions:
 		if not uid:
 			continue
 		try:
-			user = User.objects.get(pk=uid)
-		except User.DoesNotExist:
+			user = users_by_id.get(int(uid))
+		except (TypeError, ValueError):
+			user = None
+		if user is None:
 			continue
 		entry = logged_in.get(user.pk)
 		if entry is None:
@@ -732,7 +769,7 @@ def profile(request):
 		'blogs_draft': blogs_draft,
 		'latest_comments': latest_comments,
 		'current_time': datetime.now(),
-		'session_count': sessions.count(),
+		'session_count': len(sessions),
 		'session_interval': session_activity_window_label(settings.SESSION_COOKIE_AGE),
 		'session_users': session_users,
 		'other_users_logged_in': other_users_logged_in,
@@ -773,7 +810,12 @@ def profile_delete(request, profile_id):
 
 @login_required
 def counter(request, year, month):
-	visitors = Counter.objects.filter(time__year=year).filter(time__month=month)
+	start = datetime(year, month, 1)
+	if month == 12:
+		end = datetime(year + 1, 1, 1)
+	else:
+		end = datetime(year, month + 1, 1)
+	visitors = Counter.objects.filter(time__gte=start, time__lt=end).order_by('time')
 
 	return render(request, 'counter.html', {
 		'visitors': visitors,

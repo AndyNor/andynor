@@ -1,7 +1,10 @@
 from django import forms
+from django.core.cache import cache
 from django.db import models
 from django.contrib.auth.models import User
 from datetime import date
+
+VISITOR_COUNTS_CACHE_KEY = 'visitor_counts_by_month'
 
 
 class ApplicationLog(models.Model):
@@ -58,7 +61,7 @@ class SiteLog(models.Model):
 
 class Counter(models.Model):
 	ip = models.GenericIPAddressField()
-	time = models.DateTimeField(auto_now_add=True)
+	time = models.DateTimeField(auto_now_add=True, db_index=True)
 	agent = models.CharField(max_length=300)
 
 	class Meta:
@@ -67,6 +70,15 @@ class Counter(models.Model):
 
 	def __str__(self):
 		return u'%s %s' % (self.ip, self.time)
+
+	def save(self, *args, **kwargs):
+		super(Counter, self).save(*args, **kwargs)
+		cache.delete(VISITOR_COUNTS_CACHE_KEY)
+
+	def delete(self, *args, **kwargs):
+		result = super(Counter, self).delete(*args, **kwargs)
+		cache.delete(VISITOR_COUNTS_CACHE_KEY)
+		return result
 
 
 class UserProfile(models.Model):
