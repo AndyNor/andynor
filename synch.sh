@@ -94,6 +94,7 @@ fi
 
 # 5. Ensure scripts remain executable
 chmod +x synch.sh
+chmod +x gitonly.sh
 chmod +x restart.sh
 chmod +x backup.sh
 chmod +x start.sh
