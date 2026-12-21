@@ -16,6 +16,53 @@
 	font-size: 0.85em;
 	opacity: 0.75;
 }
+.blog-file-list__summary {
+	margin: 0 0 14px 0;
+}
+.blog-file-list__issues {
+	margin: 0 0 18px 0;
+}
+.blog-file-list__issues h4 {
+	margin: 14px 0 8px 0;
+}
+.blog-file-list__ok {
+	margin: 0 0 14px 0;
+}
+.blog-file-list__size {
+	min-width: 9em;
+}
+.blog-file-list__size-label {
+	display: block;
+	white-space: nowrap;
+}
+.blog-file-list__bar {
+	display: block;
+	width: 100%;
+	max-width: 160px;
+	height: 8px;
+	margin-top: 3px;
+}
+.table-striped tbody tr.blog-file-list__row--missing td {
+	background-color: #f2dede;
+}
+.blog-file-list__flag {
+	display: inline-block;
+	margin-left: 6px;
+	font-size: 12px;
+	color: #b94a48;
+}
+.blog-file-list__bar-fill--missing {
+	opacity: 0.45;
+}
+.blog-image-summary {
+	margin: 28px 0 0 0;
+}
+.blog-image-summary h3 {
+	margin-top: 0;
+}
+.blog-image-summary__table {
+	max-width: 28em;
+}
 </style>
 <script nonce="{{ request.csp_nonce }}">
 (function () {
@@ -111,6 +158,64 @@
 
 <h3>Filoversikt</h3>
 
+<p class="blog-file-list__summary">
+	{{ file_count }} filer i databasen, totalt {{ total_size|filesizeformat }}{% if max_size %} (største fil {{ max_size|filesizeformat }} = full stolpe){% endif %}.
+	<br>
+	På disk: {{ disk_file_count }} filer, {{ disk_total|filesizeformat }}.
+</p>
+
+{% if missing_files or orphan_files %}
+<div class="blog-file-list__issues">
+	{% if missing_files %}
+	<h4>Mangler på disk</h4>
+	<p>Disse filene finnes i databasen, men ikke under opplastingsmappen ({{ missing_files|length }} filer, {{ missing_total|filesizeformat }}).</p>
+	<table class="table table-striped table-condensed">
+		<thead>
+			<tr>
+				<th>Filename</th>
+				<th>Size</th>
+				<th>Blog</th>
+				<th>Forventet sti</th>
+			</tr>
+		</thead>
+		<tbody>
+		{% for file in missing_files %}
+			<tr>
+				<td>{{ file.filename }}</td>
+				<td>{{ file.size|filesizeformat }}</td>
+				<td><a href="{% url "blog_show" file.blog.pk %}">{{ file.blog.title }}</a></td>
+				<td>{{ file.disk_relpath }}</td>
+			</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% endif %}
+
+	{% if orphan_files %}
+	<h4>På disk, men ikke i databasen</h4>
+	<p>Disse filene ligger i opplastingsmappen uten tilhørende rad i databasen ({{ orphan_files|length }} filer, {{ orphan_total|filesizeformat }}).</p>
+	<table class="table table-striped table-condensed">
+		<thead>
+			<tr>
+				<th>Sti</th>
+				<th>Size</th>
+			</tr>
+		</thead>
+		<tbody>
+		{% for file in orphan_files %}
+			<tr>
+				<td><a href="{{ file.url }}">{{ file.relpath }}</a></td>
+				<td>{{ file.size|filesizeformat }}</td>
+			</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% endif %}
+</div>
+{% else %}
+<p class="blog-file-list__ok">Alle databasefiler finnes på disk, og alle filer på disk er registrert.</p>
+{% endif %}
+
 <table id="blog-file-table" class="table table-striped">
 	<thead>
 		<tr>
@@ -123,15 +228,69 @@
 	</thead>
 	<tbody>
 {% for file in files %}
-	<tr data-created="{{ file.created|date:'U' }}" data-filename="{{ file.filename|escape }}" data-size="{{ file.size }}" data-blog="{{ file.blog.title|escape }}">
+	<tr class="{% if not file.on_disk %}blog-file-list__row--missing{% endif %}" data-created="{{ file.created|date:'U' }}" data-filename="{{ file.filename|escape }}" data-size="{{ file.size }}" data-blog="{{ file.blog.title|escape }}">
 		<td><a href="{% url "file_upload" blog_id=file.blog.pk %}"><i class="icon-pencil"></i></a></td>
 		<td>{{file.created|naturaltime}}</td>
-		<td><a href="{{ file_path }}{{ file.blog.pk }}/{{ file.filename }}">{{file.filename}}</a></td>
-		<td>{{file.size|intcomma}}</td>
+		<td>
+			<a href="{{ file_path }}{{ file.blog.pk }}/{{ file.filename }}">{{file.filename}}</a>
+			{% if not file.on_disk %}<span class="blog-file-list__flag">mangler på disk</span>{% endif %}
+		</td>
+		<td class="blog-file-list__size">
+			<span class="blog-file-list__size-label" title="{{ file.size|intcomma }} bytes">{{ file.size|filesizeformat }}</span>
+			<svg class="blog-file-list__bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="{{ file.size|filesizeformat }} av største fil {{ max_size|filesizeformat }}">
+				<rect width="100" height="8" fill="#e6e6e6"></rect>
+				<rect class="{% if not file.on_disk %}blog-file-list__bar-fill--missing{% endif %}" width="{{ file.size_percent }}" height="8" fill="#255f0a"></rect>
+			</svg>
+		</td>
 		<td><a href="{% url "blog_show" file.blog.pk %}">{{file.blog.title}}</a></td>
 	</tr>
 {% endfor %}
 	</tbody>
+	<tfoot>
+		<tr>
+			<th colspan="3">Totalt</th>
+			<th>{{ total_size|filesizeformat }}</th>
+			<th></th>
+		</tr>
+	</tfoot>
 </table>
+
+<div class="blog-image-summary">
+	<h3>Bildeoversikt</h3>
+	<p class="blog-file-list__summary">
+		{{ image_count }} bilder i databasen, totalt {{ image_total|filesizeformat }} på disk.
+		{% if missing_large_count or without_thumb_count %}<br>
+		{% if missing_large_count %}{{ missing_large_count }} store versjoner mangler på disk.{% endif %}{% if missing_large_count and without_thumb_count %} {% endif %}{% if without_thumb_count %}{{ without_thumb_count }} bilder har ikke miniatyrbilde.{% endif %}
+		{% endif %}
+	</p>
+	<table class="table table-striped table-condensed blog-image-summary__table">
+		<thead>
+			<tr>
+				<th>Type</th>
+				<th>Antall filer</th>
+				<th>Plass</th>
+			</tr>
+		</thead>
+		<tbody>
+			<tr>
+				<td>Store versjoner</td>
+				<td>{{ large_count }}</td>
+				<td>{{ large_total|filesizeformat }}</td>
+			</tr>
+			<tr>
+				<td>Miniatyrbilder</td>
+				<td>{{ thumb_count }}</td>
+				<td>{{ thumb_total|filesizeformat }}</td>
+			</tr>
+		</tbody>
+		<tfoot>
+			<tr>
+				<th>Totalt</th>
+				<th>{{ large_count|add:thumb_count }}</th>
+				<th>{{ image_total|filesizeformat }}</th>
+			</tr>
+		</tfoot>
+	</table>
+</div>
 
 {% endblock %}

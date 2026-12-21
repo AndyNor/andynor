@@ -17,13 +17,159 @@ from blog.images import images_create, images_remove
 from django.db.models import Count  # counting frequency of tags for every blog
 APP_NAME = 'app_blog'
 
+
+def _file_upload_relpath(blog_id, filename):
+	return '%s/%s' % (blog_id, filename)
+
+
+def _file_disk_key(relpath):
+	return os.path.normcase(relpath.replace('\\', '/'))
+
+
+def _list_disk_uploads():
+	"""Return files under FILE_ROOT as dicts with relpath, size and lookup key."""
+	root = settings.FILE_ROOT
+	found = []
+	if not root or not os.path.isdir(root):
+		return found
+	for dirpath, _dirnames, filenames in os.walk(root):
+		for name in filenames:
+			full_path = os.path.join(dirpath, name)
+			if not os.path.isfile(full_path):
+				continue
+			relpath = os.path.relpath(full_path, root).replace('\\', '/')
+			try:
+				size = os.path.getsize(full_path)
+			except OSError:
+				size = 0
+			found.append({
+				'relpath': relpath,
+				'filename': name,
+				'size': size,
+				'key': _file_disk_key(relpath),
+				'url': '%s%s' % (settings.FILE_URL, relpath),
+			})
+	found.sort(key=lambda item: item['relpath'].lower())
+	return found
+
+
+def _media_file_size(relpath):
+	"""Return file size in bytes, or None if the media file is missing."""
+	if not relpath:
+		return None
+	path = os.path.join(settings.MEDIA_ROOT, str(relpath))
+	try:
+		if os.path.isfile(path):
+			return os.path.getsize(path)
+	except OSError:
+		return None
+	return None
+
+
+def _image_storage_summary():
+	"""
+	Count blog images and disk usage of large versions and thumbnails.
+
+	Older uploads store both versions as timestamp filenames, so large vs
+	thumbnail is taken from the database fields rather than name prefixes.
+	"""
+	image_count = 0
+	large_count = 0
+	thumb_count = 0
+	large_total = 0
+	thumb_total = 0
+	missing_large_count = 0
+	without_thumb_count = 0
+
+	for image in models.Image.objects.all().only('large', 'thumbnail').iterator():
+		image_count += 1
+		large_size = _media_file_size(image.large)
+		if large_size is None:
+			missing_large_count += 1
+		else:
+			large_count += 1
+			large_total += large_size
+
+		if not image.thumbnail:
+			without_thumb_count += 1
+			continue
+		thumb_size = _media_file_size(image.thumbnail)
+		if thumb_size is not None:
+			thumb_count += 1
+			thumb_total += thumb_size
+
+	return {
+		'image_count': image_count,
+		'large_count': large_count,
+		'thumb_count': thumb_count,
+		'large_total': large_total,
+		'thumb_total': thumb_total,
+		'image_total': large_total + thumb_total,
+		'missing_large_count': missing_large_count,
+		'without_thumb_count': without_thumb_count,
+	}
+
+
 @permission_required('blog.blog.can_add_blog', raise_exception=True)
 def list_files(request):
 	file_path = settings.FILE_URL
-	fo = models.File.objects.all().order_by("-created")
+	files = list(
+		models.File.objects.select_related('blog').all().order_by('-created')
+	)
+	disk_files = _list_disk_uploads()
+	disk_keys = {item['key'] for item in disk_files}
+	db_keys = set()
+	missing_files = []
+	total_size = 0
+	max_size = 0
+
+	for uploaded in files:
+		size = uploaded.size or 0
+		total_size += size
+		if size > max_size:
+			max_size = size
+		relpath = _file_upload_relpath(uploaded.blog_id, uploaded.filename)
+		key = _file_disk_key(relpath)
+		db_keys.add(key)
+		uploaded.on_disk = key in disk_keys
+		uploaded.disk_relpath = relpath
+		if not uploaded.on_disk:
+			missing_files.append(uploaded)
+
+	for uploaded in files:
+		size = uploaded.size or 0
+		if max_size and size:
+			percent = int(round(100.0 * size / max_size))
+			uploaded.size_percent = 1 if percent < 1 else percent
+		else:
+			uploaded.size_percent = 0
+
+	orphan_files = [item for item in disk_files if item['key'] not in db_keys]
+	orphan_total = sum(item['size'] for item in orphan_files)
+	disk_total = sum(item['size'] for item in disk_files)
+	missing_total = sum((item.size or 0) for item in missing_files)
+	image_summary = _image_storage_summary()
+
 	return render(request, 'blog_file_list.html', {
-		'files': fo,
+		'files': files,
 		'file_path': file_path,
+		'file_count': len(files),
+		'total_size': total_size,
+		'max_size': max_size,
+		'missing_files': missing_files,
+		'missing_total': missing_total,
+		'orphan_files': orphan_files,
+		'orphan_total': orphan_total,
+		'disk_file_count': len(disk_files),
+		'disk_total': disk_total,
+		'image_count': image_summary['image_count'],
+		'large_count': image_summary['large_count'],
+		'thumb_count': image_summary['thumb_count'],
+		'large_total': image_summary['large_total'],
+		'thumb_total': image_summary['thumb_total'],
+		'image_total': image_summary['image_total'],
+		'missing_large_count': image_summary['missing_large_count'],
+		'without_thumb_count': image_summary['without_thumb_count'],
 	})
 
 
