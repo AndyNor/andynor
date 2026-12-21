@@ -79,24 +79,43 @@ def _image_storage_summary():
 	large_total = 0
 	thumb_total = 0
 	missing_large_count = 0
+	missing_thumb_count = 0
 	without_thumb_count = 0
+	missing_images = []
+	without_thumb_images = []
 
-	for image in models.Image.objects.all().only('large', 'thumbnail').iterator():
+	images = (
+		models.Image.objects
+		.select_related('blog')
+		.order_by('blog_id', 'order', 'pk')
+	)
+	for image in images:
 		image_count += 1
+		missing_parts = []
+
 		large_size = _media_file_size(image.large)
 		if large_size is None:
 			missing_large_count += 1
+			missing_parts.append('stor versjon')
 		else:
 			large_count += 1
 			large_total += large_size
 
 		if not image.thumbnail:
 			without_thumb_count += 1
-			continue
-		thumb_size = _media_file_size(image.thumbnail)
-		if thumb_size is not None:
-			thumb_count += 1
-			thumb_total += thumb_size
+			without_thumb_images.append(image)
+		else:
+			thumb_size = _media_file_size(image.thumbnail)
+			if thumb_size is None:
+				missing_thumb_count += 1
+				missing_parts.append('miniatyrbilde')
+			else:
+				thumb_count += 1
+				thumb_total += thumb_size
+
+		if missing_parts:
+			image.missing_parts = missing_parts
+			missing_images.append(image)
 
 	return {
 		'image_count': image_count,
@@ -106,7 +125,10 @@ def _image_storage_summary():
 		'thumb_total': thumb_total,
 		'image_total': large_total + thumb_total,
 		'missing_large_count': missing_large_count,
+		'missing_thumb_count': missing_thumb_count,
 		'without_thumb_count': without_thumb_count,
+		'missing_images': missing_images,
+		'without_thumb_images': without_thumb_images,
 	}
 
 
