@@ -4,32 +4,25 @@ Before=nginx.service
 After=network.target
 
 [Service]
-#WorkingDirectory=/home/django/django_project/andynor
-#ExecStart=/usr/bin/gunicorn3 --name=django_project --pythonpath=/home/django/django_project/andynor --bind unix:/home/django/gunicorn.socket --config /etc/gunicorn.d/g>
-#Restart=always
-#SyslogIdentifier=gunicorn
-#User=django
-#Group=django
-
 User=django
 Group=www-data
 WorkingDirectory=/home/django/django_project/andynor
 Environment="PYTHONPATH=/home/django/django_project/andynor"
 Environment="DJANGO_SETTINGS_MODULE=settings"
 Environment="PATH=/home/django/django_project/python3.14-env/bin"
-
 Environment="PYTHONUNBUFFERED=1"
+UMask=0027
 
-# Worker stdout/stderr (--capture-output) → gunicorn_error.log.
-# Django 500 tracebacks with full stacks: django_error.log (see LOGGING in settings.py for DO_PROD).
+# Worker stdout/stderr (--capture-output) goes to gunicorn_error.log.
+# Django 500 tracebacks with full stacks go to django_error.log
+# (see LOGGING in settings.py for DO_PROD).
 ExecStart=/home/django/django_project/python3.14-env/bin/gunicorn \
-    --workers 3 \
-    --bind unix:/home/django/gunicorn.socket \
-    --capture-output \
-    --error-logfile /home/django/django_project/andynor/gunicorn_error.log \
-    wsgi:application
+	--workers 3 \
+	--bind unix:/home/django/gunicorn.socket \
+	--capture-output \
+	--error-logfile /home/django/django_project/andynor/gunicorn_error.log \
+	wsgi:application
 Restart=always
-
 
 [Install]
 WantedBy=multi-user.target

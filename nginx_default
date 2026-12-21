@@ -1,4 +1,4 @@
-# Copy or symlink to /etc/nginx/sites-enabled/default (or include from nginx.conf).
+# Install as /etc/nginx/sites-available/andynor and enable that site.
 # TLS terminates here; Django (gunicorn) must see X-Forwarded-Proto: https.
 
 upstream app_server {

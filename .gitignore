@@ -8,8 +8,6 @@ secrets_prod.py
 
 # local
 *.whl
-_media/
-_static/
 /media/
 /static/
 migrations/

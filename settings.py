@@ -4,7 +4,7 @@ from this_env import this_env
 this_env()
 
 
-THIS_ENVIRONMENT = os.environ['THIS_ENV'] # "PROD" / "TEST" / "DEV"
+THIS_ENVIRONMENT = os.environ['THIS_ENV'] # "DO_PROD" / "DEV"
 
 if THIS_ENVIRONMENT == "DO_PROD":
 	SITE_URL = "https://andynor.net"
@@ -152,11 +152,11 @@ if THIS_ENVIRONMENT == "DO_PROD":
 	}
 
 if THIS_ENVIRONMENT == "DEV":
-	MEDIA_ROOT = '_media/'
+	MEDIA_ROOT = 'media/'
 	MEDIA_URL = '/media/'
-	FILE_ROOT = '_media/fileuploads/'
+	FILE_ROOT = 'media/fileuploads/'
 	FILE_URL = '/media/fileuploads/'
-	STATIC_ROOT = '_static/'
+	STATIC_ROOT = 'static/'
 	STATIC_URL = '/static/'
 
 # Defining STORAGES replaces Django's built-in defaults; ``default`` is required
