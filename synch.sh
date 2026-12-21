@@ -6,8 +6,8 @@ cd /home/django/django_project/andynor
 git fetch
 git reset --hard origin/master
 
-# 3. Use the NEW 3.13 virtual environment path for all commands
-VENV_PYTHON="/home/django/django_project/python3.13-env/bin/python"
+# 3. Use the Python 3.14 virtual environment path for all commands
+VENV_PYTHON="/home/django/django_project/python3.14-env/bin/python"
 
 # Upgrade pip quietly
 $VENV_PYTHON -m pip install -q --upgrade pip
