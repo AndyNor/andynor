@@ -2579,6 +2579,36 @@ html.lightbox-open .home-bottom-nav{
 	margin: 40px 0 0 0;
 }
 
+.image-index-actions{
+	margin: 0 0 10px 0;
+}
+
+.image-index-actions .btn{
+	margin-left: 4px;
+}
+
+.image-index-actions .dropdown-menu button{
+	display: block;
+	width: 100%;
+	padding: 3px 20px;
+	clear: both;
+	font-weight: normal;
+	line-height: 20px;
+	color: #333333;
+	text-align: left;
+	white-space: nowrap;
+	background: none;
+	border: 0;
+}
+
+.image-index-actions .dropdown-menu button:hover,
+.image-index-actions .dropdown-menu button:focus{
+	color: #ffffff;
+	text-decoration: none;
+	background-color: #0081c2;
+	background-image: linear-gradient(to bottom, #0088cc, #0077b3);
+}
+
 .label-no-margin{
 	margin-bottom: 0;
 }

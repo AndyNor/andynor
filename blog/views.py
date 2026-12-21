@@ -13,7 +13,7 @@ import hashlib
 from mysite.site_wide_functions import get_previous_page, generate_form, get_client_ip, set_redirect_session, silentremove, safe_referrer, csrf_query_token_valid, url_with_fragment
 from blog import models
 from blog.images import img_calc_thumb, img_calc_large, highest_order_nr, image_order_cleanup, image_exists
-from blog.images import images_create, images_remove
+from blog.images import images_create, images_remove, regenerate_blog_thumbnail
 from django.db.models import Count  # counting frequency of tags for every blog
 APP_NAME = 'app_blog'
 
@@ -635,6 +635,7 @@ def img_upload(request, blog_id, image_id=False):
 		return render(request, 'image_index.html', {
 			'form': form,
 			'images': blog_images,
+			'blog_id': blog_id,
 			'redirect': reverse('blog_show', args=[blog_id]),
 			#'archive_menu': generate_archive_links(False, False),
 		})
@@ -680,6 +681,60 @@ def img_fullthumb(request, image_id):
 	image = models.Image.objects.get(pk=image_id)
 	img_calc_thumb(request, image, 800)
 	return HttpResponseRedirect(get_previous_page(request, APP_NAME))
+
+
+@permission_required('blog.blog.can_add_blog', raise_exception=True)
+def img_regen_selected(request, blog_id):
+	redirect_url = reverse('image_upload', args=[blog_id])
+	if request.method != 'POST':
+		return HttpResponseRedirect(redirect_url)
+
+	selected_images = request.POST.getlist('selected_pictures')
+	if not selected_images:
+		messages.error(request, 'No images selected')
+		return HttpResponseRedirect(redirect_url)
+
+	regen_kind = request.POST.get('regen_kind', 'thumb')
+	ok_count = 0
+	fail_count = 0
+	for image_id in selected_images:
+		try:
+			image = models.Image.objects.get(pk=int(image_id), blog_id=blog_id)
+		except (models.Image.DoesNotExist, TypeError, ValueError):
+			fail_count += 1
+			continue
+
+		if regen_kind == 'large':
+			ok = img_calc_large(image, 3840)
+		elif regen_kind == 'thumb_large':
+			ok = regenerate_blog_thumbnail(image, 800)
+		else:
+			ok = regenerate_blog_thumbnail(image, 400, 266)
+
+		if ok:
+			ok_count += 1
+		else:
+			fail_count += 1
+
+	if regen_kind == 'large':
+		done_label = 'large version'
+	elif regen_kind == 'thumb_large':
+		done_label = 'large thumbnail'
+	else:
+		done_label = 'thumbnail'
+
+	if ok_count:
+		if ok_count == 1:
+			messages.success(request, 'Regenerated 1 %s' % done_label)
+		else:
+			messages.success(request, 'Regenerated %s %ss' % (ok_count, done_label))
+	if fail_count:
+		if fail_count == 1:
+			messages.error(request, 'Could not regenerate 1 image')
+		else:
+			messages.error(request, 'Could not regenerate %s images' % fail_count)
+
+	return HttpResponseRedirect(redirect_url)
 
 
 @permission_required('blog.blog.can_add_blog', raise_exception=True)

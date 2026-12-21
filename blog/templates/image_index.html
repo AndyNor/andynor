@@ -1,5 +1,70 @@
 {% extends "blog.html" %}
 
+{% block javascript_append %}
+{{ block.super }}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+	var form = document.getElementById("blog_image_form");
+	if (!form) {
+		return;
+	}
+
+	function imageCheckboxes() {
+		return form.querySelectorAll('input[name="selected_pictures"]');
+	}
+
+	function syncActive(checkbox) {
+		var item = checkbox.closest("li");
+		if (!item) {
+			return;
+		}
+		if (checkbox.checked) {
+			item.classList.add("checkbox_active");
+		} else {
+			item.classList.remove("checkbox_active");
+		}
+	}
+
+	function forEachCheckbox(fn) {
+		var boxes = imageCheckboxes();
+		for (var i = 0; i < boxes.length; i++) {
+			fn(boxes[i]);
+		}
+	}
+
+	function selectAll() {
+		forEachCheckbox(function (checkbox) {
+			checkbox.checked = true;
+			syncActive(checkbox);
+		});
+	}
+
+	function invertSelection() {
+		forEachCheckbox(function (checkbox) {
+			checkbox.checked = !checkbox.checked;
+			syncActive(checkbox);
+		});
+	}
+
+	form.addEventListener("change", function (event) {
+		if (event.target && event.target.name === "selected_pictures") {
+			syncActive(event.target);
+		}
+	});
+
+	var selectButtons = document.querySelectorAll(".image-select-all");
+	var invertButtons = document.querySelectorAll(".image-invert-selection");
+	var i;
+	for (i = 0; i < selectButtons.length; i++) {
+		selectButtons[i].addEventListener("click", selectAll);
+	}
+	for (i = 0; i < invertButtons.length; i++) {
+		invertButtons[i].addEventListener("click", invertSelection);
+	}
+})();
+</script>
+{% endblock %}
+
 {% block blog_content %}
 	<h2>Upload images</h2>
 
@@ -13,7 +78,23 @@
 <form action="{% url 'change_blog_ref' %}" id="blog_image_form" method="post">{% csrf_token %}
 	<div class="row-fluid">
 
-		<p>Selected images: <button type="submit" class="btn btn-mini">Move to blog</button></p>
+		<p class="image-index-actions">
+			Selected images:
+			<button type="submit" class="btn btn-mini">Move to blog</button>
+			<button type="button" class="btn btn-mini image-select-all">Select all</button>
+			<button type="button" class="btn btn-mini image-invert-selection">Invert selection</button>
+			<span class="btn-group">
+				<button type="submit" class="btn btn-mini" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate selected</button>
+				<button type="button" class="btn btn-mini dropdown-toggle" data-toggle="dropdown">
+					<span class="caret"></span>
+				</button>
+				<ul class="dropdown-menu">
+					<li><button type="submit" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate thumbnail</button></li>
+					<li><button type="submit" name="regen_kind" value="thumb_large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate thumbnail (large)</button></li>
+					<li><button type="submit" name="regen_kind" value="large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate large version</button></li>
+				</ul>
+			</span>
+		</p>
 
 		<ul class="thumbnails image-index-thumbnails">
 		{% for image in images %}
@@ -67,7 +148,23 @@
 		</ul>
 	</div>
 
-	<p>Selected images: <button type="submit" class="btn btn-mini">Move to blog</button></p>
+	<p class="image-index-actions">
+		Selected images:
+		<button type="submit" class="btn btn-mini">Move to blog</button>
+		<button type="button" class="btn btn-mini image-select-all">Select all</button>
+		<button type="button" class="btn btn-mini image-invert-selection">Invert selection</button>
+		<span class="btn-group">
+			<button type="submit" class="btn btn-mini" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate selected</button>
+			<button type="button" class="btn btn-mini dropdown-toggle" data-toggle="dropdown">
+				<span class="caret"></span>
+			</button>
+			<ul class="dropdown-menu">
+				<li><button type="submit" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate thumbnail</button></li>
+				<li><button type="submit" name="regen_kind" value="thumb_large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate thumbnail (large)</button></li>
+				<li><button type="submit" name="regen_kind" value="large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate large version</button></li>
+			</ul>
+		</span>
+	</p>
 
 </form>
 

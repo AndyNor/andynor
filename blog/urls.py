@@ -20,6 +20,7 @@ urlpatterns = [
 	re_path(r'^image/thumbsmall/(?P<image_id>\d{1,12})/$', views.img_rethumb, name='image_recalculate_thumb'),
 	re_path(r'^image/thumbfull/(?P<image_id>\d{1,12})/$', views.img_fullthumb, name='image_fullsize_thumb'),
 	re_path(r'^image/fullrecalc/(?P<image_id>\d{1,12})/$', views.img_relarge, name='image_regen_large'),
+	re_path(r'^image/regen-selected/(?P<blog_id>\d{1,12})/$', views.img_regen_selected, name='image_regen_selected'),
 	re_path(r'^image/move/$', views.img_relocate, name='change_blog_ref'),
 	re_path(r'^image/comment/(?P<image_id>\d{1,12})$', views.img_comment, name='image_add_comment'),
 
