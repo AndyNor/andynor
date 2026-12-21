@@ -54,14 +54,18 @@ VENV_PYTHON="/home/django/django_project/python3.14-env/bin/python"
 $VENV_PYTHON -m pip install -q --upgrade pip
 
 echo "--- Installing Requirements ---"
-# We redirect output to a temporary file. If pip fails, we cat the file.
-if ! $VENV_PYTHON -m pip install -r requirements.txt > /tmp/pip_error.log 2>&1; then
+# Write pip output to a log this user can create. /tmp/pip_error.log may already
+# exist and be owned by another user, which makes the redirect fail.
+PIP_LOG=$(mktemp /tmp/andynor-pip.XXXXXX) || exit 1
+if ! $VENV_PYTHON -m pip install -r requirements.txt > "$PIP_LOG" 2>&1; then
 	echo "ERROR: Pip installation failed!"
-	cat /tmp/pip_error.log
+	cat "$PIP_LOG"
+	rm -f "$PIP_LOG"
 	exit 1
 else
 	echo "SUCCESS: Requirements updated (hidden output)."
 fi
+rm -f "$PIP_LOG"
 
 # Run Django commands using the venv python
 $VENV_PYTHON manage.py makemigrations
