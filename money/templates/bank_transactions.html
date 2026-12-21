@@ -6,20 +6,10 @@
 	{% url "money_search" as action %} {% include "search_form.html" with action=action %}
 {% endblock %}
 
-{% block money_title %} {{block.super}} Transaksjoner fra Sbanken {% endblock %}
+{% block money_title %} {{block.super}} Banktransaksjoner {% endblock %}
 
 {% block money_main %}
 
-<div class="pull-right">
-	<a class="btn btn-small" href='{% url "sbanken_sync" %}'>Synkroniser nå</a>
-</div>
-
-
-<ul>
-	<li>Sist synkronisering for {{ latest_synch.opprettet|timesince }} siden.</li>
-	<li>{{ latest_synch.message }}</li>
-	<li>API-nøkkel utløper om {{ request.user.profile.BANK_SECRET_EXPIRE|timeuntil }}.</li>
-</ul>
 <p>Viser de siste {{transactions.count}} transaksjonene. Sum av reserverte transaksjoner er {{sum_reservert}}.</p>
 
 <div class="table-scroll" role="region" aria-label="Banktransaksjoner">

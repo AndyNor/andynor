@@ -18,7 +18,6 @@ from django.contrib.auth.decorators import login_required  # shortcut for is_aut
 from datetime import date, datetime, timedelta
 from django.contrib import messages  # Message system
 from money.models import *
-from mysite.models import ApplicationLog
 from mysite.site_wide_functions import get_previous_page, generate_form, makeJSON
 from mysite.search import get_query
 from django.urls import reverse
@@ -1231,83 +1230,8 @@ def index(request):
 	})
 
 
-from requests_oauthlib import OAuth2Session
-from oauthlib.oauth2 import BackendApplicationClient
-import urllib.parse
-import requests
-import requests
-import os
-
-
-"""
-def create_authenticated_http_session(client_id, client_secret):
-	oauth2_client = BackendApplicationClient(client_id=urllib.parse.quote(client_id))
-	session = OAuth2Session(client=oauth2_client)
-	session.fetch_token(
-		token_url='https://auth.sbanken.no/identityserver/connect/token',
-		client_id=urllib.parse.quote(client_id),
-		client_secret=urllib.parse.quote(client_secret)
-	)
-	return session
-"""
-
-"""
-def sbanken_get(http_session, url, headers):
-	response = http_session.get(url, headers=headers).json()
-
-	if not response["isError"]:
-		return response
-	else:
-		return {"errorType": response["errorType"], "errorMessage": response["errorMessage"]}
-"""
-
-@login_required
-def sbanken_sync(request):
-
-	from django.core import management
-	management.call_command("sbanken_api")
-
-	return HttpResponseRedirect(reverse('bank_transactions'))
-
-"""
-@login_required
-def sbanken_accounts(request):
-	CUSTOMERID = request.user.profile.BANK_CUSTOMERID
-	CLIENTID = request.user.profile.BANK_CLIENTID
-	SECRET = request.user.profile.BANK_SECRET
-
-	http_session = create_authenticated_http_session(CLIENTID, SECRET)
-	url = "https://api.sbanken.no/exec.bank/api/v1/Accounts"
-	headers = {'customerId': CUSTOMERID,}
-	accounts = sbanken_get(http_session, url, headers)
-
-	return render(request, u'sbanken_accounts.html', {
-		'accounts': accounts,
-	})
-"""
-
-"""
-@login_required
-def sbanken_transactions(request, accountID):
-	CUSTOMERID = request.user.profile.BANK_CUSTOMERID
-	CLIENTID = request.user.profile.BANK_CLIENTID
-	SECRET = request.user.profile.BANK_SECRET
-
-
-	http_session = create_authenticated_http_session(CLIENTID, SECRET)
-	url = "https://api.sbanken.no/exec.bank/api/v1/Transactions/" + accountID + "/" #?startDate=2019-12-15&endDate=2019-12-25"
-	headers = {'customerId': CUSTOMERID,}
-	transactions = sbanken_get(http_session, url, headers)
-
-	return render(request, u'sbanken_transactions.html', {
-		'transactions': transactions,
-	})
-"""
-
-
 @login_required
 def bank_transactions(request):
-	from django.db.models import Sum
 	transactions = BankTransaction.objects.filter(eier=request.user).filter(hidden=False).order_by("-accounting_date")[:200]
 	alle_reservert = BankTransaction.objects.filter(eier=request.user).filter(hidden=False).filter(Q(related_transaction=None))
 	sum_reservert = 0
@@ -1315,14 +1239,8 @@ def bank_transactions(request):
 		#print(transaksjon)
 		sum_reservert += (transaksjon.amount * transaksjon.amount_factor)
 
-	try:
-		latest_synch = ApplicationLog.objects.filter(event_type='SBanken API').order_by('-opprettet')[0]
-	except:
-		latest_synch = None
-
 	return render(request, u'bank_transactions.html', {
 		'transactions': transactions,
-		'latest_synch': latest_synch,
 		'sum_reservert': sum_reservert,
 	})
 

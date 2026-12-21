@@ -3,9 +3,8 @@ from mysite import models
 
 @admin.register(models.UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-	list_display = ('user', 'id', 'name', 'surname', 'BANK_SECRET_EXPIRE')
+	list_display = ('user', 'id', 'name', 'surname')
 	search_fields = ('name', 'surname', 'user__username', 'user__email')
-	list_filter = ('BANK_SECRET_EXPIRE',)
 	autocomplete_fields = ('user',)
 	list_select_related = ('user',)
 

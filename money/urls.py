@@ -3,7 +3,6 @@ import datetime
 from money import views
 
 urlpatterns = [
-	re_path(r'^api/sync/$', views.sbanken_sync, name="sbanken_sync"),
 	re_path(r'^bank/transactions/$', views.bank_transactions, name="bank_transactions"),
 	re_path(r'^create/(?P<bank_transaction>\d{1,10})/$', views.create_transaction, name="create_transaction"),
 	re_path(r'^migrate/(?P<bank_transaction>\d{1,10})/$', views.migrate, name="money_migrate"),
