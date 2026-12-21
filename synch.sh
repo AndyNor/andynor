@@ -1,10 +1,51 @@
 #!/bin/sh
+# Safe to source, for example: . ./synch.sh
+# The deploy runs in a child process so "exit" cannot close the SSH session,
+# and "git reset --hard" cannot rewrite the script that is currently running.
+
+if [ "${SYNCH_INNER:-}" != "1" ]; then
+	SYNCH_SOURCED=0
+	_synch_src=$0
+	if [ -n "${BASH_VERSION:-}" ]; then
+		eval '_synch_src=${BASH_SOURCE[0]}'
+		if [ "$_synch_src" != "$0" ]; then
+			SYNCH_SOURCED=1
+		fi
+	fi
+
+	_synch_tmp=$(mktemp /tmp/andynor-synch.XXXXXX) || {
+		echo "ERROR: Could not create temp file for synch.sh"
+		if [ "$SYNCH_SOURCED" = "1" ]; then
+			return 1
+		fi
+		exit 1
+	}
+	if ! cp "$_synch_src" "$_synch_tmp"; then
+		echo "ERROR: Could not copy synch.sh to temp file"
+		rm -f "$_synch_tmp"
+		if [ "$SYNCH_SOURCED" = "1" ]; then
+			return 1
+		fi
+		exit 1
+	fi
+
+	SYNCH_INNER=1 /bin/sh "$_synch_tmp" "$@"
+	_synch_status=$?
+	rm -f "$_synch_tmp"
+	unset SYNCH_INNER
+	if [ "$SYNCH_SOURCED" = "1" ]; then
+		unset SYNCH_SOURCED
+		return "$_synch_status"
+	fi
+	exit "$_synch_status"
+fi
+
 # 1. Navigate to project root
-cd /home/django/django_project/andynor
+cd /home/django/django_project/andynor || exit 1
 
 # 2. Pull latest code
-git fetch
-git reset --hard origin/master
+git fetch || exit 1
+git reset --hard origin/master || exit 1
 
 # 3. Use the Python 3.14 virtual environment path for all commands
 VENV_PYTHON="/home/django/django_project/python3.14-env/bin/python"
@@ -15,11 +56,11 @@ $VENV_PYTHON -m pip install -q --upgrade pip
 echo "--- Installing Requirements ---"
 # We redirect output to a temporary file. If pip fails, we cat the file.
 if ! $VENV_PYTHON -m pip install -r requirements.txt > /tmp/pip_error.log 2>&1; then
-    echo "ERROR: Pip installation failed!"
-    cat /tmp/pip_error.log
-    exit 1
+	echo "ERROR: Pip installation failed!"
+	cat /tmp/pip_error.log
+	exit 1
 else
-    echo "SUCCESS: Requirements updated (hidden output)."
+	echo "SUCCESS: Requirements updated (hidden output)."
 fi
 
 # Run Django commands using the venv python
@@ -31,20 +72,20 @@ $VENV_PYTHON manage.py collectstatic --noinput
 echo "--- Restarting Gunicorn ---"
 sudo systemctl restart gunicorn
 if [ $? -eq 0 ]; then
-    echo "SUCCESS: Gunicorn restarted."
-    # Show the active status line specifically
-    sudo systemctl status gunicorn | grep "Active:"
+	echo "SUCCESS: Gunicorn restarted."
+	# Show the active status line specifically
+	sudo systemctl status gunicorn | grep "Active:"
 else
-    echo "ERROR: Gunicorn failed to restart!"
+	echo "ERROR: Gunicorn failed to restart!"
 fi
 
 echo "--- Restarting Nginx ---"
 sudo systemctl restart nginx
 if [ $? -eq 0 ]; then
-    echo "SUCCESS: Nginx restarted."
-    sudo systemctl status nginx | grep "Active:"
+	echo "SUCCESS: Nginx restarted."
+	sudo systemctl status nginx | grep "Active:"
 else
-    echo "ERROR: Nginx failed to restart!"
+	echo "ERROR: Nginx failed to restart!"
 fi
 
 # 5. Ensure scripts remain executable
