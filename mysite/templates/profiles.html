@@ -18,8 +18,9 @@
 <hr>
 
 <h5>Gjesteteller</h5>
+<p class="profile-stat__hint">Unike kombinasjoner av IP og nettleser. Kjente roboter og forhåndsvisninger telles ikke. Samme kombinasjon telles på nytt etter 7 dager, ved første vanlige GET-side.</p>
 <div class="profile-counter-chart">
-	<canvas id="chart" aria-label="Antall besøk per måned"></canvas>
+	<canvas id="chart" aria-label="Unike IP og nettleser per måned"></canvas>
 </div>
 
 <script type="text/javascript" nonce="{{request.csp_nonce}}">
@@ -32,7 +33,7 @@ $(document).ready(
 			data: {
 				labels: {{ counter_months|safe }},
 				datasets: [{
-						label: 'Antall besøk per måned',
+						label: 'Unike IP og nettleser per måned',
 						backgroundColor: 'rgb(239, 118, 118)',
 						data: {{ counter_counts|safe }},
 					},
@@ -59,7 +60,7 @@ $(document).ready(
 							},
 							scaleLabel: {
 								display: false,
-								labelString: 'Antall registrete av teller',
+								labelString: 'Unike IP og nettleser',
 							}
 						}
 					]

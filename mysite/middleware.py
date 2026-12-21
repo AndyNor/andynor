@@ -6,36 +6,55 @@ from django.conf import settings
 from django.contrib.sessions.models import Session
 from mysite.site_wide_functions import get_client_ip, get_client_agent
 from mysite.models import Counter
+from mysite.visitor_counter import normalize_visitor_agent, should_skip_visitor_agent
 from django.middleware import csrf
 from django.utils.deprecation import MiddlewareMixin
 
 
+def _is_countable_page_request(request):
+	"""True for a normal browser GET of an HTML page."""
+	if request.method != 'GET':
+		return False
+	if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+		return False
+
+	accept = request.headers.get('Accept', '') or ''
+	if 'application/json' in accept and 'text/html' not in accept:
+		return False
+
+	path = request.path or ''
+	if path.startswith(('/static/', '/media/', '/articles/')):
+		return False
+	if path in ('/rss/', '/rss', '/robots.txt'):
+		return False
+	if path.startswith('/money/account/') and path.rstrip('/').endswith('/transactions'):
+		return False
+	return True
+
+
 class CountVisitor(MiddlewareMixin):
 	def process_request(self, request):
-		if 'visit_counted' not in request.session:
+		if not _is_countable_page_request(request):
+			return None
+		if request.session.get('visit_counted'):
+			return None
+
+		agent = normalize_visitor_agent(get_client_agent(request))
+		if should_skip_visitor_agent(agent):
 			request.session['visit_counted'] = True
+			return None
 
-			bad_agents = ('bot', 'spider', 'test', "feed", "crawler", "rss")
-			agent = get_client_agent(request) or ''
-			if agent and any(bad in agent.lower() for bad in bad_agents):
-				return None
+		ip = get_client_ip(request)
+		if ip:
+			seen_recently = Counter.objects.filter(
+				time__gte=timezone.now() - timedelta(days=7),
+				ip=ip,
+				agent=agent,
+			).exists()
+			if not seen_recently:
+				Counter.objects.create(ip=ip, agent=agent)
 
-			def seen_before(request, ip, agent):
-				days = 7
-				return Counter.objects.filter(
-					time__gte=timezone.now() - timedelta(days=days),
-					ip=ip,
-					agent=agent
-				).exists()
-
-			ip = get_client_ip(request)
-			if not seen_before(request, ip, agent):
-				count = Counter()
-				count.ip = ip
-				count.agent = agent
-				count.save()
-				#messages.success(request, 'You are %s running %s' % (ip, agent))
-
+		request.session['visit_counted'] = True
 		return None
 
 

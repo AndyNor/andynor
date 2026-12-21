@@ -46,13 +46,33 @@ def add_to_log(request, message, priority=3):  # 1=high, 2=medium, 3=low
 		messages.error(request, "Logging: message was not a string, skipping")
 
 
+def _first_ip(value):
+	if not value:
+		return ''
+	return str(value).split(',')[0].strip()
+
+
 def get_client_ip(request):
-	x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-	if x_forwarded_for:
-		ip = x_forwarded_for.split(',')[0]
-	else:
-		ip = request.META.get('REMOTE_ADDR')
-	return ip
+	"""
+	Client IP for logs, lockout and the visitor counter.
+
+	Production sits behind nginx, which sets X-Real-IP to the connecting
+	address. X-Forwarded-For is not trusted there, because a client can
+	prepend a fake hop. DEV has no nginx, so it keeps the old fallback.
+	"""
+	from django.conf import settings
+
+	real_ip = _first_ip(request.META.get('HTTP_X_REAL_IP'))
+	if real_ip:
+		return real_ip
+
+	if getattr(settings, 'THIS_ENVIRONMENT', '') == 'DO_PROD':
+		return _first_ip(request.META.get('REMOTE_ADDR'))
+
+	forwarded = _first_ip(request.META.get('HTTP_X_FORWARDED_FOR'))
+	if forwarded:
+		return forwarded
+	return _first_ip(request.META.get('REMOTE_ADDR'))
 
 
 def get_client_agent(request):

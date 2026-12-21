@@ -60,13 +60,18 @@ class SiteLog(models.Model):
 
 
 class Counter(models.Model):
+	AGENT_MAX_LENGTH = 300
+
 	ip = models.GenericIPAddressField()
 	time = models.DateTimeField(auto_now_add=True, db_index=True)
-	agent = models.CharField(max_length=300)
+	agent = models.CharField(max_length=AGENT_MAX_LENGTH)
 
 	class Meta:
 		verbose_name = "besøksteller"
 		verbose_name_plural = "besøkstellere"
+		indexes = [
+			models.Index(fields=['ip', 'agent', 'time'], name='counter_ip_agent_time'),
+		]
 
 	def __str__(self):
 		return u'%s %s' % (self.ip, self.time)

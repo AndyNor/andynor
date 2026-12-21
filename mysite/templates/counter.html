@@ -4,7 +4,8 @@
 
 {% block body_main %}
 
-<h3>Besøkslogg for {{year|unlocalize}}-{{month|unlocalize}}</h3>
+<h3>IP og nettleser for {{year|unlocalize}}-{{month|unlocalize}}</h3>
+<p>Hver rad er en unik kombinasjon av IP og nettleser, telt høyst én gang per 7 dager.</p>
 
 <a class="btn btn-link" href='{% url "profile" %}'>Tilbake til profil</a>
 
