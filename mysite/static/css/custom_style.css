@@ -2587,6 +2587,15 @@ html.lightbox-open .home-bottom-nav{
 	margin-left: 4px;
 }
 
+.image-index-actions__apply{
+	margin-left: 16px;
+}
+
+.image-index-actions .btn-primary .caret{
+	border-top-color: #fff;
+	border-bottom-color: #fff;
+}
+
 .image-index-actions .dropdown-menu button{
 	display: block;
 	width: 100%;

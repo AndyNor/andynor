@@ -691,7 +691,7 @@ def img_regen_selected(request, blog_id):
 
 	selected_images = request.POST.getlist('selected_pictures')
 	if not selected_images:
-		messages.error(request, 'No images selected')
+		messages.error(request, 'Ingen bilder er valgt')
 		return HttpResponseRedirect(redirect_url)
 
 	regen_kind = request.POST.get('regen_kind', 'thumb')
@@ -717,22 +717,25 @@ def img_regen_selected(request, blog_id):
 			fail_count += 1
 
 	if regen_kind == 'large':
-		done_label = 'large version'
+		done_one = 'stor versjon'
+		done_many = 'store versjoner'
 	elif regen_kind == 'thumb_large':
-		done_label = 'large thumbnail'
+		done_one = 'stort miniatyrbilde'
+		done_many = 'store miniatyrbilder'
 	else:
-		done_label = 'thumbnail'
+		done_one = 'miniatyrbilde'
+		done_many = 'miniatyrbilder'
 
 	if ok_count:
 		if ok_count == 1:
-			messages.success(request, 'Regenerated 1 %s' % done_label)
+			messages.success(request, 'Regenererte 1 %s' % done_one)
 		else:
-			messages.success(request, 'Regenerated %s %ss' % (ok_count, done_label))
+			messages.success(request, 'Regenererte %s %s' % (ok_count, done_many))
 	if fail_count:
 		if fail_count == 1:
-			messages.error(request, 'Could not regenerate 1 image')
+			messages.error(request, 'Kunne ikke regenerere 1 bilde')
 		else:
-			messages.error(request, 'Could not regenerate %s images' % fail_count)
+			messages.error(request, 'Kunne ikke regenerere %s bilder' % fail_count)
 
 	return HttpResponseRedirect(redirect_url)
 
@@ -777,7 +780,7 @@ def img_relocate(request):
 						messages.error(request, 'Blog does not exist or unable to move')
 			form = models.MoveImagesForm
 	else:
-		messages.error(request, 'No images selected')
+		messages.error(request, 'Ingen bilder er valgt')
 		form = None
 
 	return render(request, 'blog_move.html', {

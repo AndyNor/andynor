@@ -79,20 +79,24 @@
 	<div class="row-fluid">
 
 		<p class="image-index-actions">
-			Selected images:
-			<button type="submit" class="btn btn-mini">Move to blog</button>
-			<button type="button" class="btn btn-mini image-select-all">Select all</button>
-			<button type="button" class="btn btn-mini image-invert-selection">Invert selection</button>
-			<span class="btn-group">
-				<button type="submit" class="btn btn-mini" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate selected</button>
-				<button type="button" class="btn btn-mini dropdown-toggle" data-toggle="dropdown">
-					<span class="caret"></span>
-				</button>
-				<ul class="dropdown-menu">
-					<li><button type="submit" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate thumbnail</button></li>
-					<li><button type="submit" name="regen_kind" value="thumb_large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate thumbnail (large)</button></li>
-					<li><button type="submit" name="regen_kind" value="large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate large version</button></li>
-				</ul>
+			Valgte bilder:
+			<span class="image-index-actions__select">
+				<button type="button" class="btn btn-mini image-select-all">Merk alle</button>
+				<button type="button" class="btn btn-mini image-invert-selection">Inverter valg</button>
+			</span>
+			<span class="image-index-actions__apply">
+				<button type="submit" class="btn btn-mini btn-primary">Flytt til blogg</button>
+				<span class="btn-group">
+					<button type="submit" class="btn btn-mini btn-primary" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerer valgte</button>
+					<button type="button" class="btn btn-mini btn-primary dropdown-toggle" data-toggle="dropdown">
+						<span class="caret"></span>
+					</button>
+					<ul class="dropdown-menu">
+						<li><button type="submit" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerer miniatyrbilde</button></li>
+						<li><button type="submit" name="regen_kind" value="thumb_large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerer miniatyrbilde (stort)</button></li>
+						<li><button type="submit" name="regen_kind" value="large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerer stor versjon</button></li>
+					</ul>
+				</span>
 			</span>
 		</p>
 
@@ -149,20 +153,24 @@
 	</div>
 
 	<p class="image-index-actions">
-		Selected images:
-		<button type="submit" class="btn btn-mini">Move to blog</button>
-		<button type="button" class="btn btn-mini image-select-all">Select all</button>
-		<button type="button" class="btn btn-mini image-invert-selection">Invert selection</button>
-		<span class="btn-group">
-			<button type="submit" class="btn btn-mini" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate selected</button>
-			<button type="button" class="btn btn-mini dropdown-toggle" data-toggle="dropdown">
-				<span class="caret"></span>
-			</button>
-			<ul class="dropdown-menu">
-				<li><button type="submit" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate thumbnail</button></li>
-				<li><button type="submit" name="regen_kind" value="thumb_large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate thumbnail (large)</button></li>
-				<li><button type="submit" name="regen_kind" value="large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerate large version</button></li>
-			</ul>
+		Valgte bilder:
+		<span class="image-index-actions__select">
+			<button type="button" class="btn btn-mini image-select-all">Merk alle</button>
+			<button type="button" class="btn btn-mini image-invert-selection">Inverter valg</button>
+		</span>
+		<span class="image-index-actions__apply">
+			<button type="submit" class="btn btn-mini btn-primary">Flytt til blogg</button>
+			<span class="btn-group">
+				<button type="submit" class="btn btn-mini btn-primary" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerer valgte</button>
+				<button type="button" class="btn btn-mini btn-primary dropdown-toggle" data-toggle="dropdown">
+					<span class="caret"></span>
+				</button>
+				<ul class="dropdown-menu">
+					<li><button type="submit" name="regen_kind" value="thumb" formaction="{% url 'image_regen_selected' blog_id %}">Regenerer miniatyrbilde</button></li>
+					<li><button type="submit" name="regen_kind" value="thumb_large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerer miniatyrbilde (stort)</button></li>
+					<li><button type="submit" name="regen_kind" value="large" formaction="{% url 'image_regen_selected' blog_id %}">Regenerer stor versjon</button></li>
+				</ul>
+			</span>
 		</span>
 	</p>
 
