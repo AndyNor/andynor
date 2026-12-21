@@ -1,7 +1,7 @@
 @echo off
-cd /d C:\Users\andre\envs\andynor_py313_django512\Scripts
+cd /d D:\Virtualenv\andynor\Scripts
 call activate.bat
-cd /d C:\Users\andre\Documents\GitHub\andynor
+cd /d D:\GitHub\andynor
 
 pip install -r requirements.txt && ^
 python manage.py makemigrations && ^
