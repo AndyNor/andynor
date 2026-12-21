@@ -1,6 +1,7 @@
 # Secrets and database
 db.sqlite3
 db.sqlite3*
+*[Ss][Qq][Ll][Ii][Tt][Ee]*
 *.json
 this_env.py
 secrets_dev.py
