@@ -17,7 +17,6 @@ from mysite.site_wide_functions import get_previous_page, makeJSON, add_to_log, 
 from mysite.models import UserProfile, UserProfileForm, Counter, LoginForm, ResetPasswordForm, SiteLog, VISITOR_COUNTS_CACHE_KEY
 from blog.models import Blog, Comment, Category
 from mysite.search import get_query
-from mysite.site_wide_functions import generate_form
 from databases.models import Data as DBobjects
 from blog.views import generate_archive_links
 from blog.models import Tag  # for displaying tag cloud on front page
@@ -681,19 +680,25 @@ def profile(request):
 
 	sorted_session_items = sorted(request.session.items(), key=operator.itemgetter(0), reverse=True)
 	profiles = list(UserProfile.objects.select_related('user').order_by('surname'))
-	account_names = dict(
-		Account.objects.filter(
+	account_names = {
+		(owner_id, pk): name
+		for pk, name, owner_id in Account.objects.filter(
 			pk__in=[p.DEFAULT_PAYMENT_ACCOUNT for p in profiles if p.DEFAULT_PAYMENT_ACCOUNT]
-		).values_list('pk', 'name')
-	)
-	sub_category_names = dict(
-		SubCategory.objects.filter(
+		).values_list('pk', 'name', 'owner_id')
+	}
+	sub_category_names = {
+		(owner_id, pk): name
+		for pk, name, owner_id in SubCategory.objects.filter(
 			pk__in=[p.DEFAULT_EXPENCE_SUB_CATEGORY for p in profiles if p.DEFAULT_EXPENCE_SUB_CATEGORY]
-		).values_list('pk', 'name')
-	)
+		).values_list('pk', 'name', 'owner_id')
+	}
 	for user_profile in profiles:
-		user_profile.payment_account_label = account_names.get(user_profile.DEFAULT_PAYMENT_ACCOUNT)
-		user_profile.expence_sub_category_label = sub_category_names.get(user_profile.DEFAULT_EXPENCE_SUB_CATEGORY)
+		user_profile.payment_account_label = account_names.get(
+			(user_profile.user_id, user_profile.DEFAULT_PAYMENT_ACCOUNT)
+		)
+		user_profile.expence_sub_category_label = sub_category_names.get(
+			(user_profile.user_id, user_profile.DEFAULT_EXPENCE_SUB_CATEGORY)
+		)
 
 	blogs = Blog.objects.values('title', 'pk', 'created', 'updated').filter(published=True)
 	blogs_new = blogs.order_by('-created')[:10]
@@ -780,24 +785,28 @@ def profile(request):
 	})
 
 
-@permission_required('mysite.user_profile.can_add_user_profile', raise_exception=True)
+@permission_required('blog.blog.can_add_blog', raise_exception=True)
 def profile_update(request):
-	profile_id = request.user.profile.pk
-	profile_form = generate_form(request, UserProfile, UserProfileForm, profile_id, None)
-	if profile_form.is_valid():
-		try:
-			profile_form.save()
-			return HttpResponseRedirect(reverse('profile'))
-		except:
-			messages.error(request, 'Could not save')
 	try:
-		instance = UserProfile.objects.get(pk=profile_id)
-	except:
-		instance = None
+		profile = request.user.profile
+	except UserProfile.DoesNotExist:
+		messages.error(request, 'Du mangler en brukerprofil. Be administrator om å opprette den.')
+		return HttpResponseRedirect(reverse('profile'))
+
+	if request.method == 'POST':
+		profile_form = UserProfileForm(request.POST, instance=profile, user=request.user)
+		if profile_form.is_valid():
+			profile = profile_form.save(commit=False)
+			profile.user = request.user
+			profile.save()
+			messages.success(request, 'Profilen er lagret.')
+			return HttpResponseRedirect(reverse('profile'))
+	else:
+		profile_form = UserProfileForm(instance=profile, user=request.user)
 
 	return render(request, 'profiles_update.html', {
 		'form': profile_form,
-		'profile': instance,
+		'redirect': reverse('profile'),
 	})
 
 

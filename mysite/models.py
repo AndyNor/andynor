@@ -83,12 +83,30 @@ class Counter(models.Model):
 
 class UserProfile(models.Model):
 	user = models.OneToOneField(User, related_name="profile", on_delete=models.PROTECT, null=True)
-	name = models.CharField(max_length=40)
-	surname = models.CharField(max_length=40, blank=True, null=True)
-	DEFAULT_PAYMENT_ACCOUNT = models.IntegerField(blank=True, null=True)
-	DEFAULT_EXPENCE_SUB_CATEGORY = models.IntegerField(blank=True, null=True)
-	DEFAULT_DOWNPAYMENT_COMMENT = models.CharField(max_length=40, blank=True, null=True)
-	DEFAULT_SALARY_COMMENT = models.CharField(max_length=40, blank=True, null=True)
+	name = models.CharField(max_length=40, verbose_name='Fornavn')
+	surname = models.CharField(max_length=40, blank=True, null=True, verbose_name='Etternavn')
+	DEFAULT_PAYMENT_ACCOUNT = models.IntegerField(
+		blank=True,
+		null=True,
+		verbose_name='Standard betalingskonto',
+	)
+	DEFAULT_EXPENCE_SUB_CATEGORY = models.IntegerField(
+		blank=True,
+		null=True,
+		verbose_name='Standard utgiftskategori',
+	)
+	DEFAULT_DOWNPAYMENT_COMMENT = models.CharField(
+		max_length=40,
+		blank=True,
+		null=True,
+		verbose_name='Standard nedbetalingstekst',
+	)
+	DEFAULT_SALARY_COMMENT = models.CharField(
+		max_length=40,
+		blank=True,
+		null=True,
+		verbose_name='Standard lønnstekst',
+	)
 
 	class Meta:
 		verbose_name = "brukerprofil"
@@ -155,12 +173,102 @@ def make_custom_plugins(f):
 	return formfield
 
 
+def _owned_payment_accounts(user, current_account_id=None):
+	from money.models import Account
+
+	accounts = Account.objects.filter(owner=user)
+	if current_account_id:
+		accounts = accounts.filter(
+			models.Q(account_type__in=('0', '1')) | models.Q(pk=current_account_id)
+		)
+	else:
+		accounts = accounts.exclude(account_type='2')
+	return accounts.order_by('name')
+
+
+def _owned_sub_category_choices(user):
+	from money.models import Category, SubCategory
+
+	choices = [('', 'Ikke valgt')]
+	categories = Category.objects.filter(owner=user).order_by('name')
+	for category in categories:
+		options = [
+			(str(sub_category.pk), sub_category.name)
+			for sub_category in SubCategory.objects.filter(
+				owner=user,
+				parent_category=category,
+			).order_by('name')
+		]
+		if options:
+			choices.append((category.name, options))
+	return choices
+
+
 class UserProfileForm(forms.ModelForm):
+	DEFAULT_PAYMENT_ACCOUNT = forms.TypedChoiceField(
+		label='Standard betalingskonto',
+		required=False,
+		coerce=int,
+		empty_value=None,
+	)
+	DEFAULT_EXPENCE_SUB_CATEGORY = forms.TypedChoiceField(
+		label='Standard utgiftskategori',
+		required=False,
+		coerce=int,
+		empty_value=None,
+	)
 
 	class Meta:
 		model = UserProfile
-		fields = "__all__"
+		fields = (
+			'name',
+			'surname',
+			'DEFAULT_PAYMENT_ACCOUNT',
+			'DEFAULT_EXPENCE_SUB_CATEGORY',
+			'DEFAULT_DOWNPAYMENT_COMMENT',
+			'DEFAULT_SALARY_COMMENT',
+		)
 		formfield_callback = make_custom_plugins
+
+	def __init__(self, *args, **kwargs):
+		self.user = kwargs.pop('user', None)
+		super(UserProfileForm, self).__init__(*args, **kwargs)
+		if self.user is None and getattr(self.instance, 'user_id', None):
+			self.user = self.instance.user
+
+		account_choices = [('', 'Ikke valgt')]
+		if self.user is not None:
+			current_account_id = None
+			if self.instance is not None:
+				current_account_id = self.instance.DEFAULT_PAYMENT_ACCOUNT
+			account_choices.extend(
+				(str(account.pk), account.name)
+				for account in _owned_payment_accounts(self.user, current_account_id)
+			)
+			self.fields['DEFAULT_EXPENCE_SUB_CATEGORY'].choices = _owned_sub_category_choices(self.user)
+		else:
+			self.fields['DEFAULT_EXPENCE_SUB_CATEGORY'].choices = [('', 'Ikke valgt')]
+		self.fields['DEFAULT_PAYMENT_ACCOUNT'].choices = account_choices
+
+	def clean_DEFAULT_PAYMENT_ACCOUNT(self):
+		account_id = self.cleaned_data.get('DEFAULT_PAYMENT_ACCOUNT')
+		if not account_id:
+			return None
+		from money.models import Account
+
+		if self.user is None or not Account.objects.filter(pk=account_id, owner=self.user).exists():
+			raise forms.ValidationError('Velg en betalingskonto som tilhører deg.')
+		return account_id
+
+	def clean_DEFAULT_EXPENCE_SUB_CATEGORY(self):
+		sub_category_id = self.cleaned_data.get('DEFAULT_EXPENCE_SUB_CATEGORY')
+		if not sub_category_id:
+			return None
+		from money.models import SubCategory
+
+		if self.user is None or not SubCategory.objects.filter(pk=sub_category_id, owner=self.user).exists():
+			raise forms.ValidationError('Velg en utgiftskategori som tilhører deg.')
+		return sub_category_id
 
 
 class LoginForm(forms.Form):
