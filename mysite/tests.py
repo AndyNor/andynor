@@ -182,20 +182,39 @@ class BackupViewTests(TransactionTestCase):
 			'confirm': 'nei',
 		})
 		self.assertEqual(response.status_code, 302)
-		self.assertEqual(response['Location'], '/profiles/')
+		self.assertEqual(response['Location'], '/profiles/backup/')
 
 	def test_synch_rejected_in_dev(self):
 		self.client.force_login(self.superuser)
 		response = self.client.post('/profiles/backup/synch/', {'confirm': 'synch'})
 		self.assertEqual(response.status_code, 302)
-		self.assertEqual(response['Location'], '/profiles/')
+		self.assertEqual(response['Location'], '/profiles/backup/')
 
-	def test_profiles_unsticks_dead_synch_status(self):
+	def test_profiles_hides_upload_and_synch(self):
+		self.client.force_login(self.superuser)
+		response = self.client.get('/profiles/')
+		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, 'Last ned database')
+		self.assertContains(response, 'Opplasting og synch')
+		self.assertNotContains(response, 'Last opp database (sqlite eller gz)')
+		self.assertNotContains(response, 'Kjør synch')
+
+	def test_backup_ops_requires_login(self):
+		response = self.client.get('/profiles/backup/')
+		self.assertEqual(response.status_code, 302)
+
+	def test_backup_ops_requires_superuser(self):
+		self.client.force_login(self.user)
+		response = self.client.get('/profiles/backup/')
+		self.assertEqual(response.status_code, 403)
+
+	def test_backup_ops_unsticks_dead_synch_status(self):
 		self.client.force_login(self.superuser)
 		site_backup.write_synch_status('running')
 		with override_settings(THIS_ENVIRONMENT='DO_PROD'):
-			response = self.client.get('/profiles/')
+			response = self.client.get('/profiles/backup/')
 		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, 'Last opp database (sqlite eller gz)')
 		self.assertContains(response, 'Kjør synch')
 		self.assertNotContains(response, 'Synch kjører')
 		self.assertEqual(site_backup.read_synch_status(), 'failed')

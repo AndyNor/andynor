@@ -1,0 +1,54 @@
+{% extends "index.html" %}
+
+{% block body_main %}
+<h3>Databaseopplasting og synch</h3>
+
+<p><a class="btn btn-link" href="{% url 'profile' %}">Tilbake til profil</a></p>
+
+<section class="profile-ops">
+	<form class="profile-ops__upload" action="{% url 'backup_upload' %}" method="post" enctype="multipart/form-data">
+		{% csrf_token %}
+		<label class="profile-ops__label" for="backup-database">Last opp database (sqlite eller gz)</label>
+		<input id="backup-database" type="file" name="database" required>
+		<label class="profile-ops__label" for="backup-confirm">Skriv <code>erstatt</code> for å bekrefte. Den levende filen lagres i <code>backup/</code>.</label>
+		<input id="backup-confirm" type="text" name="confirm" autocomplete="off" placeholder="erstatt">
+		<button class="btn btn-danger" type="submit">Bytt ut database</button>
+	</form>
+	{% if last_upload_at %}
+		<p class="profile-stat__hint">Siste opplasting: {{ last_upload_at|date:"d.m.Y H:i" }}.</p>
+	{% endif %}
+	{% if is_production %}
+		<form id="synch-form" class="profile-ops__synch" action="{% url 'backup_synch' %}" method="post">
+			{% csrf_token %}
+			<label class="profile-ops__label" for="synch-confirm">Skriv <code>synch</code> (git, pip, migrate, collectstatic, restart).</label>
+			<input id="synch-confirm" type="text" name="confirm" autocomplete="off" placeholder="synch"{% if synch_running %} disabled{% endif %}>
+			<button class="btn" type="submit"{% if synch_running %} disabled{% endif %}>{% if synch_running %}Synch kjører{% else %}Kjør synch{% endif %}</button>
+		</form>
+		{% if last_synch_at %}
+			<p class="profile-stat__hint">Siste synch startet: {{ last_synch_at|date:"d.m.Y H:i" }}{% if synch_status %} ({{ synch_status }}){% endif %}.</p>
+		{% elif synch_status %}
+			<p class="profile-stat__hint">Synch-status: {{ synch_status }}.</p>
+		{% endif %}
+		{% if synch_log %}
+			<pre class="profile-ops__log">{{ synch_log }}</pre>
+		{% endif %}
+	{% else %}
+		<p class="profile-stat__hint">Synch-knappen er bare tilgjengelig i produksjon.</p>
+	{% endif %}
+</section>
+
+<script type="text/javascript" nonce="{{ request.csp_nonce }}">
+$(document).ready(function () {
+	$("#synch-form").on("submit", function (e) {
+		if (!window.confirm("Dette henter origin/master, installerer krav, kjører migrate og collectstatic, og restarter gunicorn og nginx. Fortsette?")) {
+			e.preventDefault();
+		}
+	});
+	$(".profile-ops__upload").on("submit", function (e) {
+		if (!window.confirm("Den levende databasen erstattes. Den gamle filen beholdes i backup/. Du må logge inn på nytt. Fortsette?")) {
+			e.preventDefault();
+		}
+	});
+});
+</script>
+{% endblock %}

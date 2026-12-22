@@ -723,11 +723,11 @@ def download_db_backup(request):
 def upload_db_backup(request):
 	if request.POST.get('confirm') != 'erstatt':
 		messages.error(request, 'Skriv «erstatt» for å bekrefte at den levende databasen skal byttes ut.')
-		return HttpResponseRedirect(reverse('profile'))
+		return HttpResponseRedirect(reverse('backup_ops'))
 	uploaded = request.FILES.get('database')
 	if uploaded is None:
 		messages.error(request, 'Velg en databasefil å laste opp.')
-		return HttpResponseRedirect(reverse('profile'))
+		return HttpResponseRedirect(reverse('backup_ops'))
 
 	fd, incoming = tempfile.mkstemp(prefix='incoming-', suffix='.sqlite3', dir=site_backup.backup_dir())
 	os.close(fd)
@@ -743,10 +743,10 @@ def upload_db_backup(request):
 			site_backup.restart_gunicorn()
 	except site_backup.BackupLocked as exc:
 		messages.error(request, str(exc))
-		return HttpResponseRedirect(reverse('profile'))
+		return HttpResponseRedirect(reverse('backup_ops'))
 	except site_backup.BackupError as exc:
 		messages.error(request, 'Databasebyttet ble avbrutt: %s' % exc)
-		return HttpResponseRedirect(reverse('profile'))
+		return HttpResponseRedirect(reverse('backup_ops'))
 	finally:
 		if incoming:
 			try:
@@ -763,18 +763,18 @@ def upload_db_backup(request):
 def run_synch(request):
 	if request.POST.get('confirm') != 'synch':
 		messages.error(request, 'Skriv «synch» for å bekrefte deploy.')
-		return HttpResponseRedirect(reverse('profile'))
+		return HttpResponseRedirect(reverse('backup_ops'))
 	try:
 		site_backup.start_synch()
 	except site_backup.BackupLocked as exc:
 		messages.error(request, str(exc))
-		return HttpResponseRedirect(reverse('profile'))
+		return HttpResponseRedirect(reverse('backup_ops'))
 	except site_backup.BackupError as exc:
 		messages.error(request, str(exc))
-		return HttpResponseRedirect(reverse('profile'))
+		return HttpResponseRedirect(reverse('backup_ops'))
 	add_to_log(request, 'Synch started from web', 2)
 	messages.success(request, 'Synch er startet. Gunicorn restarter når den er ferdig. Oppdater siden for logg.')
-	return HttpResponseRedirect(reverse('profile'))
+	return HttpResponseRedirect(reverse('backup_ops'))
 
 
 @permission_required('blog.blog.can_add_blog', raise_exception=True)
@@ -872,8 +872,6 @@ def profile(request):
 			break
 
 	dump_overdue, last_dump_at, dump_age_days = site_backup.dump_warning()
-	backup_meta = site_backup.read_meta()
-	synch_status = site_backup.reconcile_synch_state()
 	return render(request, 'profiles.html', {
 		'profiles': profiles,
 		'session_data': sorted_session_items,
@@ -894,6 +892,14 @@ def profile(request):
 		'dump_overdue': dump_overdue,
 		'last_dump_at': last_dump_at,
 		'dump_age_days': dump_age_days,
+	})
+
+
+@superuser_required
+def backup_ops(request):
+	backup_meta = site_backup.read_meta()
+	synch_status = site_backup.reconcile_synch_state()
+	return render(request, 'profiles_backup.html', {
 		'last_upload_at': site_backup.parse_iso(backup_meta.get('last_upload')),
 		'last_synch_at': site_backup.parse_iso(backup_meta.get('last_synch')),
 		'synch_status': synch_status,
