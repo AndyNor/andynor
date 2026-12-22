@@ -22,16 +22,16 @@
 			{% csrf_token %}
 			<label class="profile-ops__label" for="synch-confirm">Skriv <code>synch</code> (git, pip, migrate, collectstatic, gunicorn).</label>
 			<input id="synch-confirm" type="text" name="confirm" autocomplete="off" placeholder="synch"{% if synch_running %} disabled{% endif %}>
-			<button class="btn" type="submit"{% if synch_running %} disabled{% endif %}>{% if synch_running %}Synch kjører{% else %}Kjør synch{% endif %}</button>
+			<button id="synch-submit" class="btn" type="submit"{% if synch_running %} disabled{% endif %}>{% if synch_running %}Synch kjører{% else %}Kjør synch{% endif %}</button>
 		</form>
 		{% if last_synch_at %}
-			<p class="profile-stat__hint">Siste synch startet: {{ last_synch_at|date:"d.m.Y H:i" }}{% if synch_status %} ({{ synch_status }}){% endif %}.</p>
+			<p class="profile-stat__hint" id="synch-status-hint">Siste synch startet: {{ last_synch_at|date:"d.m.Y H:i" }} (<span id="synch-status-value">{{ synch_status|default:"—" }}</span>).</p>
 		{% elif synch_status %}
-			<p class="profile-stat__hint">Synch-status: {{ synch_status }}.</p>
+			<p class="profile-stat__hint" id="synch-status-hint">Synch-status: <span id="synch-status-value">{{ synch_status }}</span>.</p>
+		{% else %}
+			<p class="profile-stat__hint" id="synch-status-hint" hidden>Synch-status: <span id="synch-status-value"></span>.</p>
 		{% endif %}
-		{% if synch_log %}
-			<pre class="profile-ops__log">{{ synch_log }}</pre>
-		{% endif %}
+		<pre class="profile-ops__log" id="synch-log"{% if not synch_log %} hidden{% endif %}>{{ synch_log }}</pre>
 	{% else %}
 		<p class="profile-stat__hint">Synch-knappen er bare tilgjengelig i produksjon.</p>
 	{% endif %}
@@ -39,6 +39,73 @@
 
 <script type="text/javascript" nonce="{{ request.csp_nonce }}">
 $(document).ready(function () {
+	var statusUrl = "{% url 'backup_synch_status' %}";
+	var running = {% if synch_running %}true{% else %}false{% endif %};
+
+	function scrollLogToBottom() {
+		var logEl = document.getElementById("synch-log");
+		if (logEl) {
+			logEl.scrollTop = logEl.scrollHeight;
+		}
+	}
+
+	function setRunning(isRunning) {
+		running = !!isRunning;
+		var submit = document.getElementById("synch-submit");
+		var confirmInput = document.getElementById("synch-confirm");
+		if (submit) {
+			submit.disabled = running;
+			submit.textContent = running ? "Synch kjører" : "Kjør synch";
+		}
+		if (confirmInput) {
+			confirmInput.disabled = running;
+		}
+	}
+
+	function applyStatus(data) {
+		var logEl = document.getElementById("synch-log");
+		if (logEl && data.log) {
+			logEl.hidden = false;
+			logEl.textContent = data.log;
+			scrollLogToBottom();
+		}
+		var statusEl = document.getElementById("synch-status-value");
+		var hintEl = document.getElementById("synch-status-hint");
+		if (statusEl && data.status) {
+			statusEl.textContent = data.status;
+		}
+		if (hintEl && data.status) {
+			hintEl.hidden = false;
+		}
+		setRunning(data.running);
+	}
+
+	function pollStatus() {
+		fetch(statusUrl, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+			.then(function (response) {
+				if (!response.ok) {
+					throw new Error("status failed");
+				}
+				return response.json();
+			})
+			.then(function (data) {
+				applyStatus(data);
+				if (data.running) {
+					window.setTimeout(pollStatus, 2000);
+				}
+			})
+			.catch(function () {
+				if (running) {
+					window.setTimeout(pollStatus, 3000);
+				}
+			});
+	}
+
+	scrollLogToBottom();
+	if (running) {
+		window.setTimeout(pollStatus, 2000);
+	}
+
 	$("#synch-form").on("submit", function (e) {
 		if (!window.confirm("Dette henter origin/master, installerer krav, kjører migrate og collectstatic, og restarter gunicorn. Fortsette?")) {
 			e.preventDefault();

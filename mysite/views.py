@@ -773,8 +773,18 @@ def run_synch(request):
 		messages.error(request, str(exc))
 		return HttpResponseRedirect(reverse('backup_ops'))
 	add_to_log(request, 'Synch started from web', 2)
-	messages.success(request, 'Synch er startet. Gunicorn restarter når den er ferdig. Oppdater siden for logg.')
+	messages.success(request, 'Synch er startet. Gunicorn restarter når den er ferdig. Loggen oppdateres automatisk.')
 	return HttpResponseRedirect(reverse('backup_ops'))
+
+
+@superuser_required
+def synch_status(request):
+	synch_status_value = site_backup.reconcile_synch_state()
+	return JsonResponse({
+		'status': synch_status_value,
+		'running': synch_status_value == 'running',
+		'log': site_backup.read_synch_log_tail(),
+	})
 
 
 @permission_required('blog.blog.can_add_blog', raise_exception=True)

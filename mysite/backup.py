@@ -396,7 +396,7 @@ def reconcile_synch_state():
 	return 'failed'
 
 
-def read_synch_log_tail(max_lines=40):
+def read_synch_log_tail(max_lines=200):
 	path = synch_log_path()
 	try:
 		with open(path, encoding='utf-8', errors='replace') as fh:
@@ -404,6 +404,15 @@ def read_synch_log_tail(max_lines=40):
 	except OSError:
 		return ''
 	return '\n'.join(lines[-max_lines:])
+
+
+def reset_synch_log():
+	"""Replace synch.log so a new run does not keep previous output."""
+	path = synch_log_path()
+	header = '--- synch %s ---\n' % now_iso()
+	with open(path, 'w', encoding='utf-8') as fh:
+		fh.write(header)
+	return path
 
 
 def wal_checkpoint():
@@ -466,7 +475,7 @@ def start_synch():
 	reconcile_synch_state()
 	lock = acquire_ops_lock('synch')
 	write_synch_status('running')
-	log_path = synch_log_path()
+	log_path = reset_synch_log()
 	env = os.environ.copy()
 	extra_path = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 	old_path = env.get('PATH', '')
@@ -476,8 +485,6 @@ def start_synch():
 	try:
 		log_fh = open(log_path, 'ab')
 		try:
-			header = '\n--- synch %s ---\n' % now_iso()
-			log_fh.write(header.encode('utf-8'))
 			log_fh.flush()
 			proc = subprocess.Popen(
 				['/bin/sh', script],

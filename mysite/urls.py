@@ -32,6 +32,7 @@ urlpatterns = [
 	re_path(r'^profiles/backup/download/$', views.download_db_backup, name='backup_download'),
 	re_path(r'^profiles/backup/upload/$', views.upload_db_backup, name='backup_upload'),
 	re_path(r'^profiles/backup/synch/$', views.run_synch, name='backup_synch'),
+	re_path(r'^profiles/backup/synch/status/$', views.synch_status, name='backup_synch_status'),
 	re_path(r'^rss/$', LatestEntriesFeed(), name='rss'),
 	# Keep as a stable URL (not manifest-hashed) to avoid requiring the staticfiles
 	# manifest at import time (e.g. during collectstatic).

@@ -119,6 +119,15 @@ class BackupHelperTests(TestCase):
 		self.assertEqual(site_backup.reconcile_synch_state(), 'failed')
 		self.assertFalse(os.path.exists(site_backup.ops_lock_path()))
 
+	def test_reset_synch_log_replaces_old_output(self):
+		path = site_backup.synch_log_path()
+		with open(path, 'w', encoding='utf-8') as fh:
+			fh.write('old run output\n' * 20)
+		site_backup.reset_synch_log()
+		text = site_backup.read_synch_log_tail()
+		self.assertNotIn('old run output', text)
+		self.assertIn('--- synch ', text)
+
 
 class BackupViewTests(TransactionTestCase):
 	def setUp(self):
@@ -215,6 +224,23 @@ class BackupViewTests(TransactionTestCase):
 			response = self.client.get('/profiles/backup/')
 		self.assertEqual(response.status_code, 200)
 		self.assertContains(response, 'Last opp database (sqlite eller gz)')
-		self.assertContains(response, 'Kjør synch')
-		self.assertNotContains(response, 'Synch kjører')
+		self.assertContains(response, '>Kjør synch</button>')
+		self.assertNotContains(response, '>Synch kjører</button>')
 		self.assertEqual(site_backup.read_synch_status(), 'failed')
+
+	def test_synch_status_json_requires_superuser(self):
+		self.client.force_login(self.user)
+		response = self.client.get('/profiles/backup/synch/status/')
+		self.assertEqual(response.status_code, 403)
+
+	def test_synch_status_json_returns_current_log(self):
+		self.client.force_login(self.superuser)
+		site_backup.reset_synch_log()
+		with open(site_backup.synch_log_path(), 'a', encoding='utf-8') as fh:
+			fh.write('hello synch\n')
+		response = self.client.get('/profiles/backup/synch/status/')
+		self.assertEqual(response.status_code, 200)
+		data = response.json()
+		self.assertIn('hello synch', data['log'])
+		self.assertIn('status', data)
+		self.assertFalse(data['running'])
