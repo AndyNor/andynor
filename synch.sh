@@ -101,24 +101,15 @@ $VENV_PYTHON manage.py makemigrations
 $VENV_PYTHON manage.py migrate
 $VENV_PYTHON manage.py collectstatic --noinput
 
-# 4. Restart services with status feedback
+# 4. Restart gunicorn so workers load the new code. Do not restart nginx:
+# static/media are served from disk, and a web-started synch dies with gunicorn's cgroup.
 echo "--- Restarting Gunicorn ---"
 sudo systemctl restart gunicorn
 if [ $? -eq 0 ]; then
 	echo "SUCCESS: Gunicorn restarted."
-	# Show the active status line specifically
 	sudo systemctl status gunicorn | grep "Active:"
 else
 	echo "ERROR: Gunicorn failed to restart!"
-fi
-
-echo "--- Restarting Nginx ---"
-sudo systemctl restart nginx
-if [ $? -eq 0 ]; then
-	echo "SUCCESS: Nginx restarted."
-	sudo systemctl status nginx | grep "Active:"
-else
-	echo "ERROR: Nginx failed to restart!"
 fi
 
 # 5. Ensure scripts remain executable

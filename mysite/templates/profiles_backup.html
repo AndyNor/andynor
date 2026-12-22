@@ -20,7 +20,7 @@
 	{% if is_production %}
 		<form id="synch-form" class="profile-ops__synch" action="{% url 'backup_synch' %}" method="post">
 			{% csrf_token %}
-			<label class="profile-ops__label" for="synch-confirm">Skriv <code>synch</code> (git, pip, migrate, collectstatic, restart).</label>
+			<label class="profile-ops__label" for="synch-confirm">Skriv <code>synch</code> (git, pip, migrate, collectstatic, gunicorn).</label>
 			<input id="synch-confirm" type="text" name="confirm" autocomplete="off" placeholder="synch"{% if synch_running %} disabled{% endif %}>
 			<button class="btn" type="submit"{% if synch_running %} disabled{% endif %}>{% if synch_running %}Synch kjører{% else %}Kjør synch{% endif %}</button>
 		</form>
@@ -40,7 +40,7 @@
 <script type="text/javascript" nonce="{{ request.csp_nonce }}">
 $(document).ready(function () {
 	$("#synch-form").on("submit", function (e) {
-		if (!window.confirm("Dette henter origin/master, installerer krav, kjører migrate og collectstatic, og restarter gunicorn og nginx. Fortsette?")) {
+		if (!window.confirm("Dette henter origin/master, installerer krav, kjører migrate og collectstatic, og restarter gunicorn. Fortsette?")) {
 			e.preventDefault();
 		}
 	});

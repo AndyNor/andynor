@@ -72,7 +72,7 @@ Access logs are written by nginx. Django 500 traces go to `django_error.log`. Gu
 ```bash
 cd ~/django_project/andynor
 . ./gitonly.sh    # git only
-. ./synch.sh      # git, pip, migrate, collectstatic, restart services
+. ./synch.sh      # git, pip, migrate, collectstatic, restart gunicorn
 . ./restart.sh    # restart gunicorn and nginx
 ```
 
