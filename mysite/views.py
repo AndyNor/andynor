@@ -2,9 +2,15 @@ from django.shortcuts import render
 from django.contrib.auth.decorators import login_required  # shortcut for is_authenticated()
 from django.contrib.auth.decorators import permission_required
 from django.contrib.auth import authenticate, login, logout
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 from django.contrib import messages  # Message system
-from django.http import HttpResponseRedirect, JsonResponse, HttpResponseBadRequest
+from django.http import FileResponse, HttpResponseRedirect, JsonResponse, HttpResponseBadRequest
+from django.views.decorators.http import require_POST
+from functools import wraps
+from mysite import backup as site_backup
+import os
+import tempfile
 from django.template import RequestContext
 from django.template.loader import render_to_string
 from datetime import datetime, timedelta
@@ -20,6 +26,16 @@ from mysite.search import get_query
 from databases.models import Data as DBobjects
 from blog.views import generate_archive_links
 from blog.models import Tag  # for displaying tag cloud on front page
+
+
+def superuser_required(view_func):
+	@login_required
+	@wraps(view_func)
+	def inner(request, *args, **kwargs):
+		if not request.user.is_superuser:
+			raise PermissionDenied
+		return view_func(request, *args, **kwargs)
+	return inner
 
 
 def my_custom_permission_denied_view(request, exception):
@@ -77,6 +93,7 @@ def user_login(request):
 
 	return render(request, 'login.html', {
 		'form': form,
+		'db_restored': request.GET.get('db_restored') == '1',
 	})
 
 
@@ -672,6 +689,109 @@ def session_activity_window_label(seconds):
 	return 'siste %s sekunder' % seconds
 
 
+@superuser_required
+def download_db_backup(request):
+	if request.method == 'POST':
+		try:
+			with site_backup.ops_lock('backup'):
+				site_backup.create_latest_snapshot()
+		except site_backup.BackupLocked as exc:
+			messages.error(request, str(exc))
+			return HttpResponseRedirect(reverse('profile'))
+		except site_backup.BackupError as exc:
+			messages.error(request, 'Kunne ikke lage databasekopi: %s' % exc)
+			return HttpResponseRedirect(reverse('profile'))
+		return HttpResponseRedirect(reverse('backup_download'))
+
+	path = site_backup.latest_gz_path()
+	if not os.path.isfile(path):
+		try:
+			with site_backup.ops_lock('backup'):
+				site_backup.create_latest_snapshot()
+		except site_backup.BackupLocked as exc:
+			messages.error(request, str(exc))
+			return HttpResponseRedirect(reverse('profile'))
+		except site_backup.BackupError as exc:
+			messages.error(request, 'Kunne ikke lage databasekopi: %s' % exc)
+			return HttpResponseRedirect(reverse('profile'))
+		path = site_backup.latest_gz_path()
+
+	if not os.path.isfile(path):
+		messages.error(request, 'Fant ingen databasekopi å laste ned.')
+		return HttpResponseRedirect(reverse('profile'))
+
+	site_backup.mark_last_download()
+	add_to_log(request, 'Database dump downloaded')
+	stamp = datetime.now().strftime('%Y-%m-%d')
+	response = FileResponse(
+		open(path, 'rb'),
+		as_attachment=True,
+		filename='andynor-sqlite-%s.sqlite3.gz' % stamp,
+		content_type='application/gzip',
+	)
+	response['Cache-Control'] = 'no-store'
+	return response
+
+
+@superuser_required
+@require_POST
+def upload_db_backup(request):
+	if request.POST.get('confirm') != 'erstatt':
+		messages.error(request, 'Skriv «erstatt» for å bekrefte at den levende databasen skal byttes ut.')
+		return HttpResponseRedirect(reverse('profile'))
+	uploaded = request.FILES.get('database')
+	if uploaded is None:
+		messages.error(request, 'Velg en databasefil å laste opp.')
+		return HttpResponseRedirect(reverse('profile'))
+
+	fd, incoming = tempfile.mkstemp(prefix='incoming-', suffix='.sqlite3', dir=site_backup.backup_dir())
+	os.close(fd)
+	try:
+		with site_backup.ops_lock('upload'):
+			site_backup.materialize_uploaded_sqlite(uploaded, incoming)
+			if not site_backup.sqlite_integrity_ok(incoming):
+				raise site_backup.BackupError('integrity_check feilet for opplastet database')
+			add_to_log(request, 'Database replace started', 1)
+			site_backup.install_live_database(incoming)
+			incoming = None
+			site_backup.mark_last_upload()
+			site_backup.restart_gunicorn()
+	except site_backup.BackupLocked as exc:
+		messages.error(request, str(exc))
+		return HttpResponseRedirect(reverse('profile'))
+	except site_backup.BackupError as exc:
+		messages.error(request, 'Databasebyttet ble avbrutt: %s' % exc)
+		return HttpResponseRedirect(reverse('profile'))
+	finally:
+		if incoming:
+			try:
+				os.remove(incoming)
+			except OSError:
+				pass
+
+	# Session lives in the old DB; send the user to login on the new file.
+	return HttpResponseRedirect(reverse('user_login') + '?db_restored=1')
+
+
+@superuser_required
+@require_POST
+def run_synch(request):
+	if request.POST.get('confirm') != 'synch':
+		messages.error(request, 'Skriv «synch» for å bekrefte deploy.')
+		return HttpResponseRedirect(reverse('profile'))
+	try:
+		site_backup.start_synch()
+	except site_backup.BackupLocked as exc:
+		messages.error(request, str(exc))
+		return HttpResponseRedirect(reverse('profile'))
+	except site_backup.BackupError as exc:
+		messages.error(request, str(exc))
+		return HttpResponseRedirect(reverse('profile'))
+	add_to_log(request, 'Synch started from web', 2)
+	messages.success(request, 'Synch er startet. Gunicorn restarter når den er ferdig. Oppdater siden for logg.')
+	return HttpResponseRedirect(reverse('profile'))
+
+
 @permission_required('blog.blog.can_add_blog', raise_exception=True)
 def profile(request):
 	import operator
@@ -766,6 +886,9 @@ def profile(request):
 			own_session_count = item['session_count']
 			break
 
+	dump_overdue, last_dump_at, dump_age_days = site_backup.dump_warning()
+	backup_meta = site_backup.read_meta()
+	synch_status = site_backup.read_synch_status()
 	return render(request, 'profiles.html', {
 		'profiles': profiles,
 		'session_data': sorted_session_items,
@@ -782,6 +905,16 @@ def profile(request):
 		'logs': logs,
 		'counter_months': counter_months,
 		'counter_counts': counter_counts,
+		'show_backup_ops': request.user.is_superuser,
+		'dump_overdue': dump_overdue,
+		'last_dump_at': last_dump_at,
+		'dump_age_days': dump_age_days,
+		'last_upload_at': site_backup.parse_iso(backup_meta.get('last_upload')),
+		'last_synch_at': site_backup.parse_iso(backup_meta.get('last_synch')),
+		'synch_status': synch_status,
+		'synch_running': synch_status == 'running',
+		'synch_log': site_backup.read_synch_log_tail(),
+		'is_production': settings.THIS_ENVIRONMENT == 'DO_PROD',
 	})
 
 

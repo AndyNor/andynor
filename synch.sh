@@ -40,6 +40,21 @@ if [ "${SYNCH_INNER:-}" != "1" ]; then
 	exit "$_synch_status"
 fi
 
+write_synch_status() {
+	if [ -n "${SYNCH_STATUS_FILE:-}" ]; then
+		printf '%s\n' "$1" > "$SYNCH_STATUS_FILE"
+	fi
+}
+
+remove_synch_lock() {
+	if [ -n "${SYNCH_LOCK_FILE:-}" ]; then
+		rm -f -- "$SYNCH_LOCK_FILE"
+	fi
+}
+
+write_synch_status running
+trap 'st=$?; remove_synch_lock; if [ "$st" -eq 0 ]; then write_synch_status ok; else write_synch_status failed; fi' EXIT
+
 # 1. Navigate to project root
 cd /home/django/django_project/andynor || exit 1
 

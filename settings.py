@@ -99,6 +99,11 @@ if THIS_ENVIRONMENT == "DEV":
 		}
 	}
 
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+BACKUP_DIR = os.path.join(PROJECT_ROOT, 'backup')
+# Superuser DB upload can be a gzipped sqlite dump (~tens of MB).
+DATA_UPLOAD_MAX_MEMORY_SIZE = 300 * 1024 * 1024
+
 TIME_ZONE = 'Europe/Oslo'
 LANGUAGE_CODE = 'nb-NO'
 SITE_ID = 1

@@ -1,6 +1,12 @@
 {% extends "index.html" %}
 {% block body_main %}
 	<h1>Identify yourself</h1>
+	{% if db_restored %}
+		<div class="alert alert-success">
+			<h4 class="alert-heading">Database byttet ut</h4>
+			Den forrige databasen ligger i <code>backup/</code>. Logg inn på nytt mot den nye filen.
+		</div>
+	{% endif %}
 	<p>Enter your username and secret passphrase</p>
 	{% include "form.html" with form=form submit='Verify' secure=True %}
 {% endblock %}

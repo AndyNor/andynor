@@ -2718,6 +2718,53 @@ html.lightbox-open .home-bottom-nav{
 	border-color: #e0a070;
 	background: #fff6ee;
 }
+.profile-ops{
+	margin: 12px 0 4px;
+}
+.profile-ops h5{
+	margin: 0 0 8px;
+}
+.profile-ops__warn{
+	margin: 0 0 10px;
+}
+.profile-ops__actions{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin: 8px 0;
+}
+.profile-ops__actions form{
+	margin: 0;
+}
+.profile-ops__upload,
+.profile-ops__synch{
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 6px;
+	margin: 12px 0;
+	padding: 12px 14px;
+	border: 1px solid #ddd;
+	border-radius: 7px;
+	background: #fafafa;
+}
+.profile-ops__label{
+	margin: 0;
+	font-size: 13px;
+	line-height: 1.4;
+}
+.profile-ops__log{
+	max-height: 240px;
+	overflow: auto;
+	font-size: 12px;
+	line-height: 1.4;
+	background: #fff;
+	border: 1px solid #eee;
+	padding: 8px;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
 .profile-stat__value{
 	font-size: 28px;
 	line-height: 1.1;

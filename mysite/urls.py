@@ -28,6 +28,9 @@ urlpatterns = [
 	re_path(r'^profiles/$', views.profile, name='profile'),
 	path('counter/<int:year>/<int:month>/', views.counter, name='counter'),
 	re_path(r'^profiles/update/$', views.profile_update, name='profile_update'),
+	re_path(r'^profiles/backup/download/$', views.download_db_backup, name='backup_download'),
+	re_path(r'^profiles/backup/upload/$', views.upload_db_backup, name='backup_upload'),
+	re_path(r'^profiles/backup/synch/$', views.run_synch, name='backup_synch'),
 	re_path(r'^rss/$', LatestEntriesFeed(), name='rss'),
 	# Keep as a stable URL (not manifest-hashed) to avoid requiring the staticfiles
 	# manifest at import time (e.g. during collectstatic).

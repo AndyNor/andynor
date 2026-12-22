@@ -15,6 +15,60 @@
 <a class="btn btn-link" href='{% url "list_files" %}'>Opplastede filer</a> |
 <a class="btn btn-link" href='{% url "list_images" %}'>Bildeoversikt</a>
 
+{% if show_backup_ops %}
+<section class="profile-ops">
+	<h5>Database og deploy</h5>
+	{% if dump_overdue %}
+		<div class="profile-stat profile-stat--alert profile-ops__warn">
+			{% if last_dump_at %}
+				Siste databasenidlasting var for {{ dump_age_days }} dag{{ dump_age_days|pluralize:"er" }} siden
+				({{ last_dump_at|date:"d.m.Y H:i" }}). Last ned en ny kopi.
+			{% else %}
+				Ingen databasenidlasting er registrert. Last ned en kopi og oppbevar den et trygt sted.
+			{% endif %}
+		</div>
+	{% else %}
+		<p class="profile-stat__hint">Siste databasenidlasting: {{ last_dump_at|date:"d.m.Y H:i" }}.</p>
+	{% endif %}
+	<div class="profile-ops__actions">
+		<a class="btn" href="{% url 'backup_download' %}">Last ned database</a>
+		<form action="{% url 'backup_download' %}" method="post">
+			{% csrf_token %}
+			<button class="btn" type="submit">Oppdater og last ned</button>
+		</form>
+	</div>
+	<form class="profile-ops__upload" action="{% url 'backup_upload' %}" method="post" enctype="multipart/form-data">
+		{% csrf_token %}
+		<label class="profile-ops__label" for="backup-database">Last opp database (sqlite eller gz)</label>
+		<input id="backup-database" type="file" name="database" required>
+		<label class="profile-ops__label" for="backup-confirm">Skriv <code>erstatt</code> for å bekrefte. Den levende filen lagres i <code>backup/</code>.</label>
+		<input id="backup-confirm" type="text" name="confirm" autocomplete="off" placeholder="erstatt">
+		<button class="btn btn-danger" type="submit">Bytt ut database</button>
+	</form>
+	{% if last_upload_at %}
+		<p class="profile-stat__hint">Siste opplasting: {{ last_upload_at|date:"d.m.Y H:i" }}.</p>
+	{% endif %}
+	{% if is_production %}
+		<form id="synch-form" class="profile-ops__synch" action="{% url 'backup_synch' %}" method="post">
+			{% csrf_token %}
+			<label class="profile-ops__label" for="synch-confirm">Skriv <code>synch</code> (git, pip, migrate, collectstatic, restart).</label>
+			<input id="synch-confirm" type="text" name="confirm" autocomplete="off" placeholder="synch"{% if synch_running %} disabled{% endif %}>
+			<button class="btn" type="submit"{% if synch_running %} disabled{% endif %}>{% if synch_running %}Synch kjører{% else %}Kjør synch{% endif %}</button>
+		</form>
+		{% if last_synch_at %}
+			<p class="profile-stat__hint">Siste synch startet: {{ last_synch_at|date:"d.m.Y H:i" }}{% if synch_status %} ({{ synch_status }}){% endif %}.</p>
+		{% elif synch_status %}
+			<p class="profile-stat__hint">Synch-status: {{ synch_status }}.</p>
+		{% endif %}
+		{% if synch_log %}
+			<pre class="profile-ops__log">{{ synch_log }}</pre>
+		{% endif %}
+	{% else %}
+		<p class="profile-stat__hint">Synch-knappen er bare tilgjengelig i produksjon.</p>
+	{% endif %}
+</section>
+{% endif %}
+
 <hr>
 
 <h5>Gjesteteller</h5>
@@ -83,6 +137,17 @@ $(document).ready(
 				}
 			}
 		)
+
+		$("#synch-form").on("submit", function (e) {
+			if (!window.confirm("Dette henter origin/master, installerer krav, kjører migrate og collectstatic, og restarter gunicorn og nginx. Fortsette?")) {
+				e.preventDefault();
+			}
+		});
+		$(".profile-ops__upload").on("submit", function (e) {
+			if (!window.confirm("Den levende databasen erstattes. Den gamle filen beholdes i backup/. Du må logge inn på nytt. Fortsette?")) {
+				e.preventDefault();
+			}
+		});
 	}
 )
 </script>

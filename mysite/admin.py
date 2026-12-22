@@ -30,6 +30,6 @@ class SiteLogAdmin(admin.ModelAdmin):
 class CounterAdmin(admin.ModelAdmin):
 	list_display = ('ip', 'id', 'time', 'agent',)
 	search_fields = ('ip', 'agent')
-	list_filter = ('time', 'agent',)
+	list_filter = ('time',)
 	date_hierarchy = 'time'
 	ordering = ('-time',)

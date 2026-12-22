@@ -80,6 +80,25 @@ cd ~/django_project/andynor
 
 On Windows, git does not store the executable bit. After a pull, the scripts set `chmod +x` again.
 
+### Backup
+
+Nightly `backup.sh` writes a crash-safe SQLite snapshot (`sqlite3 .backup`, then gzip) to `backup/latest.sqlite3.gz` and a dated `backup/sqlite_YYYY-MM-DD_HH_MM_SS.sqlite3.gz`. Retention is every day for 30 days, then one file per month.
+
+Superuser ops live on `/profiles/`:
+
+- Download the latest compressed dump. A warning appears if no download is recorded, or if the last one is older than 30 days. That timestamp is stored in `backup/meta.json` (not in SQLite), so replacing the database does not erase it.
+- “Oppdater og last ned” rebuilds `latest.sqlite3.gz` first.
+- Upload a `.sqlite3`, `.gz`, or old `sqlite_*.tar.gz`. The live file is snapshotted to `backup/replaced_TIMESTAMP.sqlite3.gz`, then swapped in and gunicorn is restarted. You must type `erstatt` and log in again (sessions live in the database).
+- “Kjør synch” starts `synch.sh` in the background (production only). Type `synch` to confirm. Reload `/profiles/` for the log tail.
+
+`backup/` is not served by nginx. Do not alias it under `/media/`.
+
+Optional sudoers extra if a live swap needs a hard stop (today restart is enough):
+
+```text
+django ALL=(ALL) NOPASSWD: /usr/bin/systemctl stop gunicorn, /usr/bin/systemctl start gunicorn
+```
+
 ## Repo config files
 
 | File | Live path |
