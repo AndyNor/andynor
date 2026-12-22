@@ -873,7 +873,7 @@ def profile(request):
 
 	dump_overdue, last_dump_at, dump_age_days = site_backup.dump_warning()
 	backup_meta = site_backup.read_meta()
-	synch_status = site_backup.read_synch_status()
+	synch_status = site_backup.reconcile_synch_state()
 	return render(request, 'profiles.html', {
 		'profiles': profiles,
 		'session_data': sorted_session_items,

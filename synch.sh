@@ -51,14 +51,18 @@ if [ "${SYNCH_INNER:-}" != "1" ]; then
 fi
 
 write_synch_status() {
-	if [ -n "${SYNCH_STATUS_FILE:-}" ]; then
-		printf '%s\n' "$1" > "$SYNCH_STATUS_FILE"
-	fi
+	_status_file="${SYNCH_STATUS_FILE:-/home/django/django_project/andynor/backup/synch.status}"
+	printf '%s\n' "$1" > "$_status_file"
 }
 
 remove_synch_lock() {
 	if [ -n "${SYNCH_LOCK_FILE:-}" ]; then
 		rm -f -- "$SYNCH_LOCK_FILE"
+		return
+	fi
+	_lock_file="/home/django/django_project/andynor/backup/ops.lock"
+	if [ -f "$_lock_file" ] && grep -q '^synch ' "$_lock_file" 2>/dev/null; then
+		rm -f -- "$_lock_file"
 	fi
 }
 

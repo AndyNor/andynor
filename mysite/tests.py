@@ -4,6 +4,7 @@ import shutil
 import sqlite3
 import tarfile
 import tempfile
+import time
 from datetime import datetime, timedelta
 from io import BytesIO
 
@@ -93,6 +94,31 @@ class BackupHelperTests(TestCase):
 		site_backup.acquire_ops_lock('synch')
 		site_backup.release_ops_lock()
 
+	def test_reconcile_clears_running_without_lock(self):
+		site_backup.write_synch_status('running')
+		self.assertEqual(site_backup.reconcile_synch_state(), 'failed')
+		self.assertEqual(site_backup.read_synch_status(), 'failed')
+
+	def test_reconcile_keeps_running_with_live_pid(self):
+		site_backup.acquire_ops_lock('synch')
+		site_backup.write_synch_status('running', pid=os.getpid())
+		self.assertEqual(site_backup.reconcile_synch_state(), 'running')
+		self.assertEqual(site_backup.read_synch_status(), 'running')
+
+	def test_reconcile_clears_running_with_dead_pid(self):
+		site_backup.acquire_ops_lock('synch')
+		site_backup.write_synch_status('running', pid=999999999)
+		self.assertEqual(site_backup.reconcile_synch_state(), 'failed')
+		self.assertFalse(os.path.exists(site_backup.ops_lock_path()))
+
+	def test_reconcile_clears_stale_running_without_pid(self):
+		site_backup.acquire_ops_lock('synch')
+		site_backup.write_synch_status('running')
+		old = time.time() - 120
+		os.utime(site_backup.ops_lock_path(), (old, old))
+		self.assertEqual(site_backup.reconcile_synch_state(), 'failed')
+		self.assertFalse(os.path.exists(site_backup.ops_lock_path()))
+
 
 class BackupViewTests(TransactionTestCase):
 	def setUp(self):
@@ -163,3 +189,13 @@ class BackupViewTests(TransactionTestCase):
 		response = self.client.post('/profiles/backup/synch/', {'confirm': 'synch'})
 		self.assertEqual(response.status_code, 302)
 		self.assertEqual(response['Location'], '/profiles/')
+
+	def test_profiles_unsticks_dead_synch_status(self):
+		self.client.force_login(self.superuser)
+		site_backup.write_synch_status('running')
+		with override_settings(THIS_ENVIRONMENT='DO_PROD'):
+			response = self.client.get('/profiles/')
+		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, 'Kjør synch')
+		self.assertNotContains(response, 'Synch kjører')
+		self.assertEqual(site_backup.read_synch_status(), 'failed')

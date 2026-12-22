@@ -16,6 +16,8 @@ SQLITE_HEADER = b'SQLite format 3\x00'
 META_KEYS = ('last_download', 'last_upload', 'last_synch')
 DUMP_STALE_DAYS = 30
 LOCK_STALE_SECONDS = 2 * 60 * 60
+# Leftover "running" without a recorded pid (crash before Popen pid was stored).
+SYNCH_START_GRACE_SECONDS = 60
 OPS_LOCK_NAME = 'ops.lock'
 LATEST_NAME = 'latest.sqlite3.gz'
 META_NAME = 'meta.json'
@@ -301,7 +303,7 @@ def ops_lock(purpose, release=True):
 			release_ops_lock()
 
 
-def read_synch_status():
+def read_synch_status_raw():
 	path = synch_status_path()
 	try:
 		with open(path, encoding='utf-8') as fh:
@@ -313,12 +315,85 @@ def read_synch_status():
 	return text.splitlines()[0]
 
 
-def write_synch_status(status):
+def parse_synch_status(raw=None):
+	raw = read_synch_status_raw() if raw is None else raw
+	if not raw:
+		return '', None
+	parts = raw.split()
+	status = parts[0]
+	pid = None
+	if len(parts) > 1:
+		try:
+			pid = int(parts[1])
+		except ValueError:
+			pid = None
+	return status, pid
+
+
+def read_synch_status():
+	status, _pid = parse_synch_status()
+	return status
+
+
+def write_synch_status(status, pid=None):
 	path = synch_status_path()
 	tmp = path + '.tmp'
+	line = '%s %s' % (status, pid) if pid is not None else status
 	with open(tmp, 'w', encoding='utf-8') as fh:
-		fh.write(status + '\n')
+		fh.write(line + '\n')
 	os.replace(tmp, path)
+
+
+def process_is_alive(pid):
+	try:
+		pid = int(pid)
+	except (TypeError, ValueError):
+		return False
+	if pid <= 0:
+		return False
+	if os.name == 'nt':
+		import ctypes
+		kernel32 = ctypes.windll.kernel32
+		handle = kernel32.OpenProcess(0x1000, False, pid)
+		if not handle:
+			handle = kernel32.OpenProcess(0x00100000, False, pid)
+		if handle:
+			kernel32.CloseHandle(handle)
+			return True
+		return False
+	try:
+		os.kill(pid, 0)
+	except OSError:
+		return False
+	return True
+
+
+def synch_process_is_running():
+	status, pid = parse_synch_status()
+	if status != 'running':
+		return False
+	if pid is not None:
+		return process_is_alive(pid)
+	path = ops_lock_path()
+	if not os.path.isfile(path) or _lock_is_stale(path):
+		return False
+	try:
+		age = time.time() - os.path.getmtime(path)
+	except OSError:
+		return False
+	return age < SYNCH_START_GRACE_SECONDS
+
+
+def reconcile_synch_state():
+	"""Clear leftover running status when the synch process is gone."""
+	status, _pid = parse_synch_status()
+	if status != 'running':
+		return status
+	if synch_process_is_running():
+		return 'running'
+	release_ops_lock()
+	write_synch_status('failed')
+	return 'failed'
 
 
 def read_synch_log_tail(max_lines=40):
@@ -388,6 +463,7 @@ def start_synch():
 	script = os.path.join(project_root(), 'synch.sh')
 	if not os.path.isfile(script):
 		raise BackupError('Fant ikke synch.sh')
+	reconcile_synch_state()
 	lock = acquire_ops_lock('synch')
 	write_synch_status('running')
 	log_path = synch_log_path()
@@ -403,7 +479,7 @@ def start_synch():
 			header = '\n--- synch %s ---\n' % now_iso()
 			log_fh.write(header.encode('utf-8'))
 			log_fh.flush()
-			subprocess.Popen(
+			proc = subprocess.Popen(
 				['/bin/sh', script],
 				cwd=project_root(),
 				stdout=log_fh,
@@ -417,4 +493,5 @@ def start_synch():
 		release_ops_lock()
 		write_synch_status('failed')
 		raise
+	write_synch_status('running', pid=proc.pid)
 	mark_last_synch()
