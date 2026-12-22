@@ -157,7 +157,7 @@
 <p><a class="btn btn-link" href="{% url 'profile' %}">Tilbake til profil</a></p>
 
 <p class="blog-file-list__summary">
-	{{ image_count }} bilder i databasen, totalt {{ image_total|filesizeformat }} på disk{% if max_size %} (største bilde {{ max_size|filesizeformat }} = full stolpe){% endif %}.
+	{{ image_count }} bilder i databasen, totalt {{ image_total|filesizeformat }} på disk.
 	<br>
 	På disk: {{ disk_file_count }} filer, {{ disk_total|filesizeformat }}.
 	{% if without_thumb_count %}<br>{{ without_thumb_count }} bilder har ikke miniatyrbilde.{% endif %}
@@ -196,28 +196,54 @@
 	{% if missing_images %}
 	<h4>Mangler på disk</h4>
 	<p>Disse bildene finnes i databasen, men filen ligger ikke i media-mappen ({{ missing_images|length }} bilder{% if missing_large_count %}, {{ missing_large_count }} store versjoner{% endif %}{% if missing_thumb_count %}, {{ missing_thumb_count }} miniatyrbilder{% endif %}).</p>
-	<table class="table table-striped table-condensed">
+	<table id="blog-image-table" class="table table-striped">
 		<thead>
 			<tr>
-				<th>ID</th>
-				<th>Filnavn</th>
-				<th>Blogg</th>
-				<th>Mangler</th>
-				<th>Forventet sti</th>
+				<th scope="col"></th>
+				<th scope="col" class="blog-file-list__sort" data-sort="id" title="Sorter etter ID">ID<span class="sort-ind" aria-hidden="true"></span></th>
+				<th scope="col" class="blog-file-list__sort" data-sort="filename" title="Sorter etter filnavn">Filnavn<span class="sort-ind" aria-hidden="true"></span></th>
+				<th scope="col" class="blog-file-list__sort" data-sort="large" title="Sorter etter stor versjon">Stor versjon<span class="sort-ind" aria-hidden="true"></span></th>
+				<th scope="col" class="blog-file-list__sort" data-sort="thumb" title="Sorter etter miniatyrbilde">Miniatyrbilde<span class="sort-ind" aria-hidden="true"></span></th>
+				<th scope="col" class="blog-file-list__sort" data-sort="size" title="Sorter etter størrelse">Size<span class="sort-ind" aria-hidden="true"></span></th>
+				<th scope="col" class="blog-file-list__sort" data-sort="blog" title="Sorter etter blogginnlegg">Blog<span class="sort-ind" aria-hidden="true"></span></th>
 			</tr>
 		</thead>
 		<tbody>
 		{% for image in missing_images %}
-			<tr>
+			<tr class="blog-file-list__row--missing" data-id="{{ image.pk }}" data-filename="{{ image.filename|escape }}" data-large="{{ image.large|escape }}" data-thumb="{{ image.thumbnail|default:''|escape }}" data-size="{{ image.disk_size }}" data-blog="{{ image.blog.title|escape }}">
+				<td><a href="{% url "image_upload" blog_id=image.blog.pk %}"><i class="icon-pencil"></i></a></td>
 				<td>{{ image.pk }}</td>
 				<td>{{ image.filename }}</td>
-				<td><a href="{% url "blog_show" image.blog.pk %}">{{ image.blog.title }}</a></td>
-				<td>{{ image.missing_parts|join:", " }}</td>
 				<td>
-					{% if image.missing_large %}{{ image.large|default:"–" }}{% endif %}
-					{% if image.missing_large and image.missing_thumb %}<br>{% endif %}
-					{% if image.missing_thumb %}{{ image.thumbnail }}{% endif %}
+					{% if image.missing_large %}
+						{{ image.large|default:"–" }}
+						<span class="blog-file-list__flag">mangler på disk</span>
+					{% elif image.large %}
+						<a href="{{ MEDIA_URL }}{{ image.large }}">{{ image.large }}</a>
+					{% else %}
+						–
+					{% endif %}
 				</td>
+				<td>
+					{% if image.without_thumb %}
+						<span class="blog-image-list__muted">ikke registrert</span>
+					{% elif image.missing_thumb %}
+						{{ image.thumbnail }}
+						<span class="blog-file-list__flag">mangler på disk</span>
+					{% elif image.thumbnail %}
+						<a href="{{ MEDIA_URL }}{{ image.thumbnail }}">{{ image.thumbnail }}</a>
+					{% else %}
+						–
+					{% endif %}
+				</td>
+				<td class="blog-file-list__size">
+					<span class="blog-file-list__size-label" title="{{ image.disk_size|intcomma }} bytes">{{ image.disk_size|filesizeformat }}</span>
+					<svg class="blog-file-list__bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="{{ image.disk_size|filesizeformat }} av største manglende bilde {{ missing_max_size|filesizeformat }}">
+						<rect width="100" height="8" fill="#e6e6e6"></rect>
+						<rect class="blog-file-list__bar-fill--missing" width="{{ image.size_percent }}" height="8" fill="#255f0a"></rect>
+					</svg>
+				</td>
+				<td><a href="{% url "blog_show" image.blog.pk %}">{{ image.blog.title }}</a></td>
 			</tr>
 		{% endfor %}
 		</tbody>
@@ -226,7 +252,7 @@
 
 	{% if orphan_files %}
 	<h4>På disk, men ikke i databasen</h4>
-	<p>Disse filene ligger i media-mappen uten tilhørende rad i databasen ({{ orphan_files|length }} filer, {{ orphan_total|filesizeformat }}). Originalfiler brukes ikke lenger.</p>
+	<p>Disse filene ligger i media-mappen uten tilhørende rad i databasen, og er ikke brukt i noe innlegg ({{ orphan_files|length }} filer, {{ orphan_total|filesizeformat }}). Filer som hører til bilder vist med [img], [thumb] eller [gallery] er utelatt. Originalfiler brukes ikke lenger.</p>
 	<table class="table table-striped table-condensed">
 		<thead>
 			<tr>
@@ -246,67 +272,7 @@
 	{% endif %}
 </div>
 {% else %}
-<p class="blog-file-list__ok">Alle databasebilder finnes på disk, og alle bilder på disk er registrert.</p>
+<p class="blog-file-list__ok">Alle databasebilder finnes på disk, og ingen uregistrerte filer ligger ubrukt på disk.</p>
 {% endif %}
-
-<table id="blog-image-table" class="table table-striped">
-	<thead>
-		<tr>
-			<th scope="col"></th>
-			<th scope="col" class="blog-file-list__sort" data-sort="id" title="Sorter etter ID">ID<span class="sort-ind" aria-hidden="true"></span></th>
-			<th scope="col" class="blog-file-list__sort" data-sort="filename" title="Sorter etter filnavn">Filnavn<span class="sort-ind" aria-hidden="true"></span></th>
-			<th scope="col" class="blog-file-list__sort" data-sort="large" title="Sorter etter stor versjon">Stor versjon<span class="sort-ind" aria-hidden="true"></span></th>
-			<th scope="col" class="blog-file-list__sort" data-sort="thumb" title="Sorter etter miniatyrbilde">Miniatyrbilde<span class="sort-ind" aria-hidden="true"></span></th>
-			<th scope="col" class="blog-file-list__sort" data-sort="size" title="Sorter etter størrelse">Size<span class="sort-ind" aria-hidden="true"></span></th>
-			<th scope="col" class="blog-file-list__sort" data-sort="blog" title="Sorter etter blogginnlegg">Blog<span class="sort-ind" aria-hidden="true"></span></th>
-		</tr>
-	</thead>
-	<tbody>
-{% for image in images %}
-	<tr class="{% if image.missing_on_disk %}blog-file-list__row--missing{% endif %}" data-id="{{ image.pk }}" data-filename="{{ image.filename|escape }}" data-large="{{ image.large|escape }}" data-thumb="{{ image.thumbnail|default:''|escape }}" data-size="{{ image.disk_size }}" data-blog="{{ image.blog.title|escape }}">
-		<td><a href="{% url "image_upload" blog_id=image.blog.pk %}"><i class="icon-pencil"></i></a></td>
-		<td>{{ image.pk }}</td>
-		<td>{{ image.filename }}</td>
-		<td>
-			{% if image.missing_large %}
-				{{ image.large|default:"–" }}
-				<span class="blog-file-list__flag">mangler på disk</span>
-			{% elif image.large %}
-				<a href="{{ MEDIA_URL }}{{ image.large }}">{{ image.large }}</a>
-			{% else %}
-				–
-			{% endif %}
-		</td>
-		<td>
-			{% if image.without_thumb %}
-				<span class="blog-image-list__muted">ikke registrert</span>
-			{% elif image.missing_thumb %}
-				{{ image.thumbnail }}
-				<span class="blog-file-list__flag">mangler på disk</span>
-			{% elif image.thumbnail %}
-				<a href="{{ MEDIA_URL }}{{ image.thumbnail }}">{{ image.thumbnail }}</a>
-			{% else %}
-				–
-			{% endif %}
-		</td>
-		<td class="blog-file-list__size">
-			<span class="blog-file-list__size-label" title="{{ image.disk_size|intcomma }} bytes">{{ image.disk_size|filesizeformat }}</span>
-			<svg class="blog-file-list__bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="{{ image.disk_size|filesizeformat }} av største bilde {{ max_size|filesizeformat }}">
-				<rect width="100" height="8" fill="#e6e6e6"></rect>
-				<rect class="{% if image.missing_on_disk %}blog-file-list__bar-fill--missing{% endif %}" width="{{ image.size_percent }}" height="8" fill="#255f0a"></rect>
-			</svg>
-		</td>
-		<td><a href="{% url "blog_show" image.blog.pk %}">{{ image.blog.title }}</a></td>
-	</tr>
-{% endfor %}
-	</tbody>
-	<tfoot>
-		<tr>
-			<th colspan="5">Totalt</th>
-			<th>{{ image_total|filesizeformat }}</th>
-			<th></th>
-		</tr>
-	</tfoot>
-</table>
 
 {% endblock %}

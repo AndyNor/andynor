@@ -16,6 +16,8 @@ from blog.images import img_calc_thumb, img_calc_large, highest_order_nr, image_
 from blog.images import images_create, images_remove, regenerate_blog_thumbnail
 from django.db.models import Count  # counting frequency of tags for every blog
 APP_NAME = 'app_blog'
+_IMG_BBCODE_RE = re.compile(r'\[(?:img|thumb)=(\d{1,10})', re.IGNORECASE)
+_GALLERY_BBCODE_RE = re.compile(r'\[gallery=(\d{1,3})-(\d{1,3})\]', re.IGNORECASE)
 
 
 def _file_upload_relpath(blog_id, filename):
@@ -91,7 +93,6 @@ def _list_disk_media():
 	"""Return blog image files under MEDIA_ROOT.
 
 	Skips FILE_ROOT (opplastede filer) and database_images (databases-appen).
-	Leftover originals/ would still show up as orphans.
 	"""
 	database_images = os.path.join(settings.MEDIA_ROOT, 'database_images')
 	return _list_disk_files(
@@ -114,6 +115,46 @@ def _media_file_size(relpath):
 	return None
 
 
+def _disk_file_basename(relpath):
+	"""Stable basename for matching large_/thumb_/original variants of one image."""
+	stem = os.path.splitext(os.path.basename(str(relpath).replace('\\', '/')))[0].lower()
+	if stem.startswith('large_'):
+		return stem[6:]
+	if stem.startswith('thumb_'):
+		return stem[6:]
+	return stem
+
+
+def _image_file_basenames(image):
+	bases = set()
+	for value in (image.large, image.thumbnail, image.original):
+		if value:
+			bases.add(_disk_file_basename(value))
+	return bases
+
+
+def _used_image_ids(images):
+	"""Image PKs referenced from blog content via [img], [thumb] or [gallery]."""
+	images_by_blog = {}
+	for image in images:
+		images_by_blog.setdefault(image.blog_id, []).append(image)
+	for blog_images in images_by_blog.values():
+		blog_images.sort(key=lambda item: (item.order, item.pk))
+
+	used = set()
+	for blog_id, content in models.Blog.objects.values_list('pk', 'content'):
+		text = content or ''
+		used.update(int(match) for match in _IMG_BBCODE_RE.findall(text))
+		for match in _GALLERY_BBCODE_RE.finditer(text):
+			start = int(match.group(1))
+			end = int(match.group(2))
+			if start <= 0 or start > end:
+				continue
+			blog_images = images_by_blog.get(blog_id, [])
+			used.update(image.pk for image in blog_images[start - 1:end])
+	return used
+
+
 def _image_storage_summary():
 	"""
 	Count blog images and disk usage of large versions and thumbnails.
@@ -131,7 +172,6 @@ def _image_storage_summary():
 	without_thumb_count = 0
 	missing_images = []
 	db_keys = set()
-	max_size = 0
 
 	images = list(
 		models.Image.objects
@@ -152,6 +192,9 @@ def _image_storage_summary():
 			db_keys.add(_file_disk_key(image.large))
 		if image.thumbnail:
 			db_keys.add(_file_disk_key(image.thumbnail))
+		if image.original:
+			db_keys.add(_file_disk_key(image.original))
+			db_keys.add(_file_disk_key('originals/%s' % image.original))
 
 		large_size = _media_file_size(image.large)
 		if large_size is None:
@@ -178,36 +221,47 @@ def _image_storage_summary():
 				image.thumb_size = thumb_size
 
 		image.disk_size = image.large_size + image.thumb_size
-		if image.disk_size > max_size:
-			max_size = image.disk_size
 
 		image.missing_on_disk = bool(missing_parts)
 		image.missing_parts = missing_parts
 		if missing_parts:
 			missing_images.append(image)
 
-	for image in images:
+	missing_max_size = 0
+	for image in missing_images:
+		if image.disk_size > missing_max_size:
+			missing_max_size = image.disk_size
+
+	for image in missing_images:
 		size = image.disk_size or 0
-		if max_size and size:
-			percent = int(round(100.0 * size / max_size))
+		if missing_max_size and size:
+			percent = int(round(100.0 * size / missing_max_size))
 			image.size_percent = 1 if percent < 1 else percent
 		else:
 			image.size_percent = 0
 
 	disk_files = _list_disk_media()
-	orphan_files = [item for item in disk_files if item['key'] not in db_keys]
+	used_ids = _used_image_ids(images)
+	used_bases = set()
+	for image in images:
+		if image.pk in used_ids:
+			used_bases.update(_image_file_basenames(image))
+	orphan_files = [
+		item for item in disk_files
+		if item['key'] not in db_keys
+		and _disk_file_basename(item['relpath']) not in used_bases
+	]
 	orphan_total = sum(item['size'] for item in orphan_files)
 	disk_total = sum(item['size'] for item in disk_files)
 
 	return {
-		'images': images,
 		'image_count': image_count,
 		'large_count': large_count,
 		'thumb_count': thumb_count,
 		'large_total': large_total,
 		'thumb_total': thumb_total,
 		'image_total': large_total + thumb_total,
-		'max_size': max_size,
+		'missing_max_size': missing_max_size,
 		'missing_large_count': missing_large_count,
 		'missing_thumb_count': missing_thumb_count,
 		'without_thumb_count': without_thumb_count,
