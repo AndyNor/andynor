@@ -1,78 +1,152 @@
 {% extends "blog.html" %}
+{% load humanize %}
 
 {% block javascript_append %}
 {{ block.super }}
 <style nonce="{{ request.csp_nonce }}">
+.blog-file-list__sort {
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.blog-file-list__sort:hover {
+	text-decoration: underline;
+}
+.blog-file-list__sort .sort-ind {
+	font-size: 0.85em;
+	opacity: 0.75;
+}
 .blog-file-list__summary {
 	margin: 0 0 14px 0;
 }
 .blog-image-summary__table {
 	max-width: 28em;
 }
-.blog-image-list__issues {
-	margin: 22px 0 0 0;
+.blog-file-list__issues {
+	margin: 22px 0 18px 0;
 }
-.blog-image-list__issues h4 {
+.blog-file-list__issues h4 {
 	margin: 14px 0 8px 0;
 }
-.blog-image-list__ok {
-	margin: 18px 0 0 0;
+.blog-file-list__ok {
+	margin: 18px 0 14px 0;
 }
-.blog-image-list__filter {
-	margin: 0 0 12px 0;
+.blog-file-list__size {
+	min-width: 9em;
 }
-.blog-image-list__filter label {
-	margin-right: 8px;
+.blog-file-list__size-label {
+	display: block;
+	white-space: nowrap;
 }
-.blog-image-list__row--hidden {
-	display: none;
+.blog-file-list__bar {
+	display: block;
+	width: 100%;
+	max-width: 160px;
+	height: 8px;
+	margin-top: 3px;
+}
+.table-striped tbody tr.blog-file-list__row--missing td {
+	background-color: #f2dede;
+}
+.blog-file-list__flag {
+	display: inline-block;
+	margin-left: 6px;
+	font-size: 12px;
+	color: #b94a48;
+}
+.blog-file-list__bar-fill--missing {
+	opacity: 0.45;
+}
+.blog-image-list__muted {
+	color: #888;
 }
 </style>
 <script nonce="{{ request.csp_nonce }}">
 (function () {
-	var select = document.getElementById("blog-image-missing-filter");
-	var table = document.getElementById("blog-image-issue-table");
-	var countEl = document.getElementById("blog-image-missing-count");
-	if (!select || !table || !table.tBodies.length) {
+	var table = document.getElementById("blog-image-table");
+	if (!table || !table.tBodies.length) {
 		return;
 	}
-	var rows = table.tBodies[0].rows;
+	var tbody = table.tBodies[0];
+	var sortState = { key: null, dir: 1 };
 
-	function rowMatches(row, filter) {
-		if (filter === "all") {
-			return true;
-		}
-		if (filter === "large") {
-			return row.getAttribute("data-missing-large") === "1";
-		}
-		if (filter === "thumb") {
-			return row.getAttribute("data-missing-thumb") === "1";
-		}
-		if (filter === "nothumb") {
-			return row.getAttribute("data-without-thumb") === "1";
-		}
-		return true;
-	}
-
-	function applyFilter() {
-		var filter = select.value;
-		var visible = 0;
-		for (var i = 0; i < rows.length; i++) {
-			var show = rowMatches(rows[i], filter);
-			if (show) {
-				rows[i].classList.remove("blog-image-list__row--hidden");
-				visible += 1;
-			} else {
-				rows[i].classList.add("blog-image-list__row--hidden");
+	function clearIndicators() {
+		var heads = table.querySelectorAll("thead [data-sort]");
+		for (var i = 0; i < heads.length; i++) {
+			heads[i].removeAttribute("aria-sort");
+			var ind = heads[i].querySelector(".sort-ind");
+			if (ind) {
+				ind.textContent = "";
 			}
 		}
-		if (countEl) {
-			countEl.textContent = visible + (visible === 1 ? " bilde" : " bilder");
+	}
+
+	function setIndicator(th, dir) {
+		var ind = th.querySelector(".sort-ind");
+		if (ind) {
+			ind.textContent = dir === 1 ? " \u25b2" : " \u25bc";
+		}
+		th.setAttribute("aria-sort", dir === 1 ? "ascending" : "descending");
+	}
+
+	function compareRows(a, b, key, dir) {
+		var va = a.getAttribute("data-" + key);
+		var vb = b.getAttribute("data-" + key);
+		var cmp = 0;
+		if (key === "id" || key === "size") {
+			cmp = (parseFloat(va) || 0) - (parseFloat(vb) || 0);
+		} else {
+			va = (va || "").toLowerCase();
+			vb = (vb || "").toLowerCase();
+			try {
+				cmp = va.localeCompare(vb, "nb", { sensitivity: "base" });
+			} catch (e) {
+				cmp = va.localeCompare(vb);
+			}
+		}
+		return dir * cmp;
+	}
+
+	function sortBy(key) {
+		var rows = Array.prototype.slice.call(tbody.rows);
+		var dir = sortState.key === key ? -sortState.dir : 1;
+		sortState.key = key;
+		sortState.dir = dir;
+
+		rows.sort(function (a, b) {
+			return compareRows(a, b, key, dir);
+		});
+
+		clearIndicators();
+		var th = table.querySelector('thead [data-sort="' + key + '"]');
+		if (th) {
+			setIndicator(th, dir);
+		}
+
+		for (var i = 0; i < rows.length; i++) {
+			tbody.appendChild(rows[i]);
 		}
 	}
 
-	select.addEventListener("change", applyFilter);
-	applyFilter();
+	var headers = table.querySelectorAll("thead [data-sort]");
+	for (var h = 0; h < headers.length; h++) {
+		headers[h].setAttribute("tabindex", "0");
+		headers[h].addEventListener("click", function () {
+			var key = this.getAttribute("data-sort");
+			if (key) {
+				sortBy(key);
+			}
+		});
+		headers[h].addEventListener("keydown", function (ev) {
+			if (ev.key === "Enter" || ev.key === " ") {
+				ev.preventDefault();
+				var key = this.getAttribute("data-sort");
+				if (key) {
+					sortBy(key);
+				}
+			}
+		});
+	}
 })();
 </script>
 {% endblock %}
@@ -81,9 +155,9 @@
 
 <h3>Bildeoversikt</h3>
 <p class="blog-file-list__summary">
-	{{ image_count }} bilder i databasen, totalt {{ image_total|filesizeformat }} på disk.
-	{% if missing_large_count %}<br>{{ missing_large_count }} store versjoner mangler på disk.{% endif %}
-	{% if missing_thumb_count %}<br>{{ missing_thumb_count }} miniatyrbilder mangler på disk.{% endif %}
+	{{ image_count }} bilder i databasen, totalt {{ image_total|filesizeformat }} på disk{% if max_size %} (største bilde {{ max_size|filesizeformat }} = full stolpe){% endif %}.
+	<br>
+	På disk: {{ disk_file_count }} filer, {{ disk_total|filesizeformat }}.
 	{% if without_thumb_count %}<br>{{ without_thumb_count }} bilder har ikke miniatyrbilde.{% endif %}
 </p>
 <table class="table table-striped table-condensed blog-image-summary__table">
@@ -115,46 +189,122 @@
 	</tfoot>
 </table>
 
-{% if issue_images %}
-<div class="blog-image-list__issues">
-	<h4>Mangler</h4>
-	<p class="blog-image-list__filter">
-		<label for="blog-image-missing-filter">Vis</label>
-		<select id="blog-image-missing-filter">
-			<option value="all">Alle som mangler ({{ issue_images|length }})</option>
-			<option value="large">Stor versjon mangler på disk ({{ missing_large_count }})</option>
-			<option value="thumb">Miniatyrbilde mangler på disk ({{ missing_thumb_count }})</option>
-			<option value="nothumb">Miniatyrbilde ikke registrert ({{ without_thumb_count }})</option>
-		</select>
-		<span id="blog-image-missing-count">{{ issue_images|length }} bilder</span>
-	</p>
-	<table id="blog-image-issue-table" class="table table-striped table-condensed">
+{% if missing_images or orphan_files %}
+<div class="blog-file-list__issues">
+	{% if missing_images %}
+	<h4>Mangler på disk</h4>
+	<p>Disse bildene finnes i databasen, men filen ligger ikke i media-mappen ({{ missing_images|length }} bilder{% if missing_large_count %}, {{ missing_large_count }} store versjoner{% endif %}{% if missing_thumb_count %}, {{ missing_thumb_count }} miniatyrbilder{% endif %}).</p>
+	<table class="table table-striped table-condensed">
 		<thead>
 			<tr>
 				<th>ID</th>
 				<th>Filnavn</th>
 				<th>Blogg</th>
 				<th>Mangler</th>
-				<th>Stor versjon</th>
-				<th>Miniatyrbilde</th>
+				<th>Forventet sti</th>
 			</tr>
 		</thead>
 		<tbody>
-		{% for image in issue_images %}
-			<tr data-missing-large="{% if image.missing_large %}1{% else %}0{% endif %}" data-missing-thumb="{% if image.missing_thumb %}1{% else %}0{% endif %}" data-without-thumb="{% if image.without_thumb %}1{% else %}0{% endif %}">
+		{% for image in missing_images %}
+			<tr>
 				<td>{{ image.pk }}</td>
 				<td>{{ image.filename }}</td>
 				<td><a href="{% url "blog_show" image.blog.pk %}">{{ image.blog.title }}</a></td>
 				<td>{{ image.missing_parts|join:", " }}</td>
-				<td>{{ image.large|default:"–" }}</td>
-				<td>{{ image.thumbnail|default:"–" }}</td>
+				<td>
+					{% if image.missing_large %}{{ image.large|default:"–" }}{% endif %}
+					{% if image.missing_large and image.missing_thumb %}<br>{% endif %}
+					{% if image.missing_thumb %}{{ image.thumbnail }}{% endif %}
+				</td>
 			</tr>
 		{% endfor %}
 		</tbody>
 	</table>
+	{% endif %}
+
+	{% if orphan_files %}
+	<h4>På disk, men ikke i databasen</h4>
+	<p>Disse filene ligger i media-mappen uten tilhørende rad i databasen ({{ orphan_files|length }} filer, {{ orphan_total|filesizeformat }}). Originalfiler brukes ikke lenger.</p>
+	<table class="table table-striped table-condensed">
+		<thead>
+			<tr>
+				<th>Sti</th>
+				<th>Size</th>
+			</tr>
+		</thead>
+		<tbody>
+		{% for file in orphan_files %}
+			<tr>
+				<td><a href="{{ file.url }}">{{ file.relpath }}</a></td>
+				<td>{{ file.size|filesizeformat }}</td>
+			</tr>
+		{% endfor %}
+		</tbody>
+	</table>
+	{% endif %}
 </div>
 {% else %}
-<p class="blog-image-list__ok">Alle store versjoner og miniatyrbilder finnes på disk.</p>
+<p class="blog-file-list__ok">Alle databasebilder finnes på disk, og alle bilder på disk er registrert.</p>
 {% endif %}
+
+<table id="blog-image-table" class="table table-striped">
+	<thead>
+		<tr>
+			<th scope="col"></th>
+			<th scope="col" class="blog-file-list__sort" data-sort="id" title="Sorter etter ID">ID<span class="sort-ind" aria-hidden="true"></span></th>
+			<th scope="col" class="blog-file-list__sort" data-sort="filename" title="Sorter etter filnavn">Filnavn<span class="sort-ind" aria-hidden="true"></span></th>
+			<th scope="col" class="blog-file-list__sort" data-sort="large" title="Sorter etter stor versjon">Stor versjon<span class="sort-ind" aria-hidden="true"></span></th>
+			<th scope="col" class="blog-file-list__sort" data-sort="thumb" title="Sorter etter miniatyrbilde">Miniatyrbilde<span class="sort-ind" aria-hidden="true"></span></th>
+			<th scope="col" class="blog-file-list__sort" data-sort="size" title="Sorter etter størrelse">Size<span class="sort-ind" aria-hidden="true"></span></th>
+			<th scope="col" class="blog-file-list__sort" data-sort="blog" title="Sorter etter blogginnlegg">Blog<span class="sort-ind" aria-hidden="true"></span></th>
+		</tr>
+	</thead>
+	<tbody>
+{% for image in images %}
+	<tr class="{% if image.missing_on_disk %}blog-file-list__row--missing{% endif %}" data-id="{{ image.pk }}" data-filename="{{ image.filename|escape }}" data-large="{{ image.large|escape }}" data-thumb="{{ image.thumbnail|default:''|escape }}" data-size="{{ image.disk_size }}" data-blog="{{ image.blog.title|escape }}">
+		<td><a href="{% url "image_upload" blog_id=image.blog.pk %}"><i class="icon-pencil"></i></a></td>
+		<td>{{ image.pk }}</td>
+		<td>{{ image.filename }}</td>
+		<td>
+			{% if image.missing_large %}
+				{{ image.large|default:"–" }}
+				<span class="blog-file-list__flag">mangler på disk</span>
+			{% elif image.large %}
+				<a href="{{ MEDIA_URL }}{{ image.large }}">{{ image.large }}</a>
+			{% else %}
+				–
+			{% endif %}
+		</td>
+		<td>
+			{% if image.without_thumb %}
+				<span class="blog-image-list__muted">ikke registrert</span>
+			{% elif image.missing_thumb %}
+				{{ image.thumbnail }}
+				<span class="blog-file-list__flag">mangler på disk</span>
+			{% elif image.thumbnail %}
+				<a href="{{ MEDIA_URL }}{{ image.thumbnail }}">{{ image.thumbnail }}</a>
+			{% else %}
+				–
+			{% endif %}
+		</td>
+		<td class="blog-file-list__size">
+			<span class="blog-file-list__size-label" title="{{ image.disk_size|intcomma }} bytes">{{ image.disk_size|filesizeformat }}</span>
+			<svg class="blog-file-list__bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="{{ image.disk_size|filesizeformat }} av største bilde {{ max_size|filesizeformat }}">
+				<rect width="100" height="8" fill="#e6e6e6"></rect>
+				<rect class="{% if image.missing_on_disk %}blog-file-list__bar-fill--missing{% endif %}" width="{{ image.size_percent }}" height="8" fill="#255f0a"></rect>
+			</svg>
+		</td>
+		<td><a href="{% url "blog_show" image.blog.pk %}">{{ image.blog.title }}</a></td>
+	</tr>
+{% endfor %}
+	</tbody>
+	<tfoot>
+		<tr>
+			<th colspan="5">Totalt</th>
+			<th>{{ image_total|filesizeformat }}</th>
+			<th></th>
+		</tr>
+	</tfoot>
+</table>
 
 {% endblock %}

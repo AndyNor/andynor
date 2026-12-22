@@ -35,13 +35,33 @@ def _file_disk_key(relpath):
 	return os.path.normcase(relpath.replace('\\', '/'))
 
 
-def _list_disk_uploads():
-	"""Return files under FILE_ROOT as dicts with relpath, size and lookup key."""
-	root = settings.FILE_ROOT
+def _path_is_under(path, parent):
+	if not parent:
+		return False
+	path_abs = os.path.normcase(os.path.abspath(path))
+	parent_abs = os.path.normcase(os.path.abspath(parent))
+	sep = os.sep
+	return path_abs == parent_abs or path_abs.startswith(parent_abs.rstrip(sep) + sep)
+
+
+def _list_disk_files(root, url_prefix, skip_roots=None):
+	"""Return files under root as dicts with relpath, size and lookup key."""
 	found = []
 	if not root or not os.path.isdir(root):
 		return found
-	for dirpath, _dirnames, filenames in os.walk(root):
+	skip_roots = [path for path in (skip_roots or []) if path]
+	for dirpath, dirnames, filenames in os.walk(root):
+		if skip_roots and any(_path_is_under(dirpath, skip) for skip in skip_roots):
+			dirnames[:] = []
+			continue
+		if skip_roots:
+			dirnames[:] = [
+				name for name in dirnames
+				if not any(
+					_path_is_under(os.path.join(dirpath, name), skip)
+					for skip in skip_roots
+				)
+			]
 		for name in filenames:
 			full_path = os.path.join(dirpath, name)
 			if not os.path.isfile(full_path):
@@ -56,10 +76,29 @@ def _list_disk_uploads():
 				'filename': name,
 				'size': size,
 				'key': _file_disk_key(relpath),
-				'url': '%s%s' % (settings.FILE_URL, relpath),
+				'url': '%s%s' % (url_prefix, relpath),
 			})
 	found.sort(key=lambda item: item['relpath'].lower())
 	return found
+
+
+def _list_disk_uploads():
+	"""Return files under FILE_ROOT as dicts with relpath, size and lookup key."""
+	return _list_disk_files(settings.FILE_ROOT, settings.FILE_URL)
+
+
+def _list_disk_media():
+	"""Return blog image files under MEDIA_ROOT.
+
+	Skips FILE_ROOT (opplastede filer) and database_images (databases-appen).
+	Leftover originals/ would still show up as orphans.
+	"""
+	database_images = os.path.join(settings.MEDIA_ROOT, 'database_images')
+	return _list_disk_files(
+		settings.MEDIA_ROOT,
+		settings.MEDIA_URL,
+		skip_roots=[settings.FILE_ROOT, database_images],
+	)
 
 
 def _media_file_size(relpath):
@@ -79,8 +118,8 @@ def _image_storage_summary():
 	"""
 	Count blog images and disk usage of large versions and thumbnails.
 
-	Older uploads store both versions as timestamp filenames, so large vs
-	thumbnail is taken from the database fields rather than name prefixes.
+	Originals are no longer stored. A missing thumbnail field is not an error
+	(thumbnail may never have been generated). Missing files on disk are.
 	"""
 	image_count = 0
 	large_count = 0
@@ -90,12 +129,14 @@ def _image_storage_summary():
 	missing_large_count = 0
 	missing_thumb_count = 0
 	without_thumb_count = 0
-	issue_images = []
+	missing_images = []
+	db_keys = set()
+	max_size = 0
 
-	images = (
+	images = list(
 		models.Image.objects
 		.select_related('blog')
-		.order_by('blog_id', 'order', 'pk')
+		.order_by('-pk')
 	)
 	for image in images:
 		image_count += 1
@@ -103,6 +144,14 @@ def _image_storage_summary():
 		image.missing_large = False
 		image.missing_thumb = False
 		image.without_thumb = False
+		image.large_size = 0
+		image.thumb_size = 0
+		image.disk_size = 0
+
+		if image.large:
+			db_keys.add(_file_disk_key(image.large))
+		if image.thumbnail:
+			db_keys.add(_file_disk_key(image.thumbnail))
 
 		large_size = _media_file_size(image.large)
 		if large_size is None:
@@ -112,11 +161,11 @@ def _image_storage_summary():
 		else:
 			large_count += 1
 			large_total += large_size
+			image.large_size = large_size
 
 		if not image.thumbnail:
 			without_thumb_count += 1
 			image.without_thumb = True
-			missing_parts.append('miniatyrbilde (ikke registrert)')
 		else:
 			thumb_size = _media_file_size(image.thumbnail)
 			if thumb_size is None:
@@ -126,22 +175,47 @@ def _image_storage_summary():
 			else:
 				thumb_count += 1
 				thumb_total += thumb_size
+				image.thumb_size = thumb_size
 
+		image.disk_size = image.large_size + image.thumb_size
+		if image.disk_size > max_size:
+			max_size = image.disk_size
+
+		image.missing_on_disk = bool(missing_parts)
+		image.missing_parts = missing_parts
 		if missing_parts:
-			image.missing_parts = missing_parts
-			issue_images.append(image)
+			missing_images.append(image)
+
+	for image in images:
+		size = image.disk_size or 0
+		if max_size and size:
+			percent = int(round(100.0 * size / max_size))
+			image.size_percent = 1 if percent < 1 else percent
+		else:
+			image.size_percent = 0
+
+	disk_files = _list_disk_media()
+	orphan_files = [item for item in disk_files if item['key'] not in db_keys]
+	orphan_total = sum(item['size'] for item in orphan_files)
+	disk_total = sum(item['size'] for item in disk_files)
 
 	return {
+		'images': images,
 		'image_count': image_count,
 		'large_count': large_count,
 		'thumb_count': thumb_count,
 		'large_total': large_total,
 		'thumb_total': thumb_total,
 		'image_total': large_total + thumb_total,
+		'max_size': max_size,
 		'missing_large_count': missing_large_count,
 		'missing_thumb_count': missing_thumb_count,
 		'without_thumb_count': without_thumb_count,
-		'issue_images': issue_images,
+		'missing_images': missing_images,
+		'orphan_files': orphan_files,
+		'orphan_total': orphan_total,
+		'disk_file_count': len(disk_files),
+		'disk_total': disk_total,
 	}
 
 
