@@ -2734,9 +2734,6 @@ html.lightbox-open .home-bottom-nav{
 	align-items: center;
 	margin: 8px 0;
 }
-.profile-ops__actions form{
-	margin: 0;
-}
 .profile-ops__upload,
 .profile-ops__synch{
 	display: flex;

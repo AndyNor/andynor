@@ -691,30 +691,15 @@ def session_activity_window_label(seconds):
 
 @superuser_required
 def download_db_backup(request):
-	if request.method == 'POST':
-		try:
-			with site_backup.ops_lock('backup'):
-				site_backup.create_latest_snapshot()
-		except site_backup.BackupLocked as exc:
-			messages.error(request, str(exc))
-			return HttpResponseRedirect(reverse('profile'))
-		except site_backup.BackupError as exc:
-			messages.error(request, 'Kunne ikke lage databasekopi: %s' % exc)
-			return HttpResponseRedirect(reverse('profile'))
-		return HttpResponseRedirect(reverse('backup_download'))
-
-	path = site_backup.latest_gz_path()
-	if not os.path.isfile(path):
-		try:
-			with site_backup.ops_lock('backup'):
-				site_backup.create_latest_snapshot()
-		except site_backup.BackupLocked as exc:
-			messages.error(request, str(exc))
-			return HttpResponseRedirect(reverse('profile'))
-		except site_backup.BackupError as exc:
-			messages.error(request, 'Kunne ikke lage databasekopi: %s' % exc)
-			return HttpResponseRedirect(reverse('profile'))
-		path = site_backup.latest_gz_path()
+	try:
+		with site_backup.ops_lock('backup'):
+			path = site_backup.create_latest_snapshot()
+	except site_backup.BackupLocked as exc:
+		messages.error(request, str(exc))
+		return HttpResponseRedirect(reverse('profile'))
+	except site_backup.BackupError as exc:
+		messages.error(request, 'Kunne ikke lage databasekopi: %s' % exc)
+		return HttpResponseRedirect(reverse('profile'))
 
 	if not os.path.isfile(path):
 		messages.error(request, 'Fant ingen databasekopi å laste ned.')
@@ -722,7 +707,7 @@ def download_db_backup(request):
 
 	site_backup.mark_last_download()
 	add_to_log(request, 'Database dump downloaded')
-	stamp = datetime.now().strftime('%Y-%m-%d')
+	stamp = datetime.now().strftime('%Y-%m-%d_%H_%M_%S')
 	response = FileResponse(
 		open(path, 'rb'),
 		as_attachment=True,

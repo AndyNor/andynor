@@ -153,20 +153,13 @@ def snapshot_sqlite_to_path(dest_sqlite):
 	if parent:
 		os.makedirs(parent, exist_ok=True)
 	dst = sqlite3.connect(dest_sqlite)
-	src = None
 	try:
-		# Prefer a separate connection to the live file so a request
-		# transaction cannot deadlock sqlite3_backup.
-		if live_db_is_file():
-			src = sqlite3.connect(os.path.abspath(live_db_path()), timeout=30.0)
-			src.backup(dst)
-		else:
-			connection.connection.backup(dst)
+		# Use the request connection so sqlite3_backup is not blocked by
+		# this request's open transaction (middleware writes, TestCase).
+		connection.connection.backup(dst)
 		dst.commit()
 	finally:
 		dst.close()
-		if src is not None:
-			src.close()
 
 
 def create_latest_snapshot():

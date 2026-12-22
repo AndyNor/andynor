@@ -9,7 +9,7 @@ from io import BytesIO
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 
 from mysite import backup as site_backup
 
@@ -94,7 +94,7 @@ class BackupHelperTests(TestCase):
 		site_backup.release_ops_lock()
 
 
-class BackupViewTests(TestCase):
+class BackupViewTests(TransactionTestCase):
 	def setUp(self):
 		self.tmp = tempfile.mkdtemp()
 		self.settings_cm = override_settings(BACKUP_DIR=self.tmp)
@@ -118,28 +118,29 @@ class BackupViewTests(TestCase):
 
 	def test_superuser_can_download_gzip(self):
 		self.client.force_login(self.superuser)
-		src = os.path.join(self.tmp, 'tiny.sqlite3')
-		conn = sqlite3.connect(src)
-		conn.execute('CREATE TABLE t (id INTEGER)')
-		conn.commit()
-		conn.close()
-		latest = os.path.join(self.tmp, 'latest.sqlite3.gz')
-		with gzip.open(latest, 'wb') as gz, open(src, 'rb') as fh:
-			gz.write(fh.read())
 		response = self.client.get('/profiles/backup/download/')
 		self.assertEqual(response.status_code, 200)
 		self.assertEqual(response['Content-Type'], 'application/gzip')
-		self.assertIn('attachment', response['Content-Disposition'])
+		disposition = response['Content-Disposition']
+		self.assertIn('attachment', disposition)
+		self.assertRegex(
+			disposition,
+			r'andynor-sqlite-\d{4}-\d{2}-\d{2}_\d{2}_\d{2}_\d{2}\.sqlite3\.gz',
+		)
+		payload = b''.join(response.streaming_content)
+		self.assertTrue(payload.startswith(b'\x1f\x8b'))
 		overdue, last_dt, _days = site_backup.dump_warning()
 		self.assertFalse(overdue)
 		self.assertIsNotNone(last_dt)
+		self.assertTrue(os.path.isfile(os.path.join(self.tmp, 'latest.sqlite3.gz')))
 
 	def test_profiles_shows_dump_warning_for_superuser(self):
 		self.client.force_login(self.superuser)
 		response = self.client.get('/profiles/')
 		self.assertEqual(response.status_code, 200)
-		self.assertContains(response, 'Ingen databasenidlasting er registrert')
+		self.assertContains(response, 'Ingen databasenedlasting er registrert')
 		self.assertContains(response, 'Last ned database')
+		self.assertNotContains(response, 'Oppdater og last ned')
 
 	def test_upload_rejected_without_confirm(self):
 		self.client.force_login(self.superuser)

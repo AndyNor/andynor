@@ -21,21 +21,17 @@
 	{% if dump_overdue %}
 		<div class="profile-stat profile-stat--alert profile-ops__warn">
 			{% if last_dump_at %}
-				Siste databasenidlasting var for {{ dump_age_days }} dag{{ dump_age_days|pluralize:"er" }} siden
+				Siste databasenedlasting var for {{ dump_age_days }} dag{{ dump_age_days|pluralize:"er" }} siden
 				({{ last_dump_at|date:"d.m.Y H:i" }}). Last ned en ny kopi.
 			{% else %}
-				Ingen databasenidlasting er registrert. Last ned en kopi og oppbevar den et trygt sted.
+				Ingen databasenedlasting er registrert. Last ned en kopi og oppbevar den et trygt sted.
 			{% endif %}
 		</div>
 	{% else %}
-		<p class="profile-stat__hint">Siste databasenidlasting: {{ last_dump_at|date:"d.m.Y H:i" }}.</p>
+		<p class="profile-stat__hint">Siste databasenedlasting: {{ last_dump_at|date:"d.m.Y H:i" }}.</p>
 	{% endif %}
 	<div class="profile-ops__actions">
 		<a class="btn" href="{% url 'backup_download' %}">Last ned database</a>
-		<form action="{% url 'backup_download' %}" method="post">
-			{% csrf_token %}
-			<button class="btn" type="submit">Oppdater og last ned</button>
-		</form>
 	</div>
 	<form class="profile-ops__upload" action="{% url 'backup_upload' %}" method="post" enctype="multipart/form-data">
 		{% csrf_token %}

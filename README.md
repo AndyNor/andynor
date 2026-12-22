@@ -86,8 +86,7 @@ Nightly `backup.sh` writes a crash-safe SQLite snapshot (`sqlite3 .backup`, then
 
 Superuser ops live on `/profiles/`:
 
-- Download the latest compressed dump. A warning appears if no download is recorded, or if the last one is older than 30 days. That timestamp is stored in `backup/meta.json` (not in SQLite), so replacing the database does not erase it.
-- “Oppdater og last ned” rebuilds `latest.sqlite3.gz` first.
+- Download a fresh compressed snapshot of the live database. The file is named `andynor-sqlite-YYYY-MM-DD_HH_MM_SS.sqlite3.gz`. A warning appears if no download is recorded, or if the last one is older than 30 days. That timestamp is stored in `backup/meta.json` (not in SQLite), so replacing the database does not erase it.
 - Upload a `.sqlite3`, `.gz`, or old `sqlite_*.tar.gz`. The live file is snapshotted to `backup/replaced_TIMESTAMP.sqlite3.gz`, then swapped in and gunicorn is restarted. You must type `erstatt` and log in again (sessions live in the database).
 - “Kjør synch” starts `synch.sh` in the background (production only). Type `synch` to confirm. Reload `/profiles/` for the log tail.
 
