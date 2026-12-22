@@ -9,7 +9,7 @@ Group=www-data
 WorkingDirectory=/home/django/django_project/andynor
 Environment="PYTHONPATH=/home/django/django_project/andynor"
 Environment="DJANGO_SETTINGS_MODULE=settings"
-Environment="PATH=/home/django/django_project/python3.14-env/bin"
+Environment="PATH=/home/django/django_project/python3.14-env/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 Environment="PYTHONUNBUFFERED=1"
 UMask=0027
 

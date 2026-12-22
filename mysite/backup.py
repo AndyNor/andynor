@@ -392,6 +392,9 @@ def start_synch():
 	write_synch_status('running')
 	log_path = synch_log_path()
 	env = os.environ.copy()
+	extra_path = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+	old_path = env.get('PATH', '')
+	env['PATH'] = extra_path + (':' + old_path if old_path else '')
 	env['SYNCH_STATUS_FILE'] = synch_status_path()
 	env['SYNCH_LOCK_FILE'] = lock
 	try:

@@ -3,6 +3,10 @@
 # The deploy runs in a child process so "exit" cannot close the SSH session,
 # and "git reset --hard" cannot rewrite the script that is currently running.
 
+# gunicorn.service PATH is only the venv; git, mktemp and sudo live in /usr/bin.
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
+export PATH
+
 if [ "${SYNCH_INNER:-}" != "1" ]; then
 	SYNCH_SOURCED=0
 	_synch_src=$0
@@ -13,20 +17,26 @@ if [ "${SYNCH_INNER:-}" != "1" ]; then
 		fi
 	fi
 
-	_synch_tmp=$(mktemp /tmp/andynor-synch.XXXXXX) || {
-		echo "ERROR: Could not create temp file for synch.sh"
+	_synch_abort_outer() {
+		echo "$1"
+		if [ -n "${SYNCH_STATUS_FILE:-}" ]; then
+			printf '%s\n' failed > "$SYNCH_STATUS_FILE"
+		fi
+		if [ -n "${SYNCH_LOCK_FILE:-}" ]; then
+			rm -f -- "$SYNCH_LOCK_FILE"
+		fi
 		if [ "$SYNCH_SOURCED" = "1" ]; then
 			return 1
 		fi
 		exit 1
 	}
+
+	_synch_tmp=$(mktemp /tmp/andynor-synch.XXXXXX) || {
+		_synch_abort_outer "ERROR: Could not create temp file for synch.sh" || return 1
+	}
 	if ! cp "$_synch_src" "$_synch_tmp"; then
-		echo "ERROR: Could not copy synch.sh to temp file"
 		rm -f "$_synch_tmp"
-		if [ "$SYNCH_SOURCED" = "1" ]; then
-			return 1
-		fi
-		exit 1
+		_synch_abort_outer "ERROR: Could not copy synch.sh to temp file" || return 1
 	fi
 
 	SYNCH_INNER=1 /bin/sh "$_synch_tmp" "$@"

@@ -4,6 +4,9 @@
 # The update runs in a child process so "exit" cannot close the SSH session,
 # and "git reset --hard" cannot rewrite the script that is currently running.
 
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
+export PATH
+
 if [ "${GITONLY_INNER:-}" != "1" ]; then
 	GITONLY_SOURCED=0
 	_gitonly_src=$0
